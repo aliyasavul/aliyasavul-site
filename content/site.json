@@ -1,8 +1,8 @@
 {
   "version": 1,
   "meta": {
-    "rev": "mxpi1fmo-au8eta",
-    "updatedAt": "2026-12-16T02:16:21.600Z"
+    "rev": "mxpiecpk-k04j13",
+    "updatedAt": "2026-12-16T02:26:24.344Z"
   },
   "site": {
     "name": "Ali Yasavul",
@@ -86,7 +86,8 @@
     "lights": {
       "on": true,
       "look": "multi",
-      "size": 140
+      "size": 140,
+      "glow": 120
     },
     "santa": {
       "on": true,
@@ -179,12 +180,13 @@
           "lights": {
             "on": true,
             "look": "multi",
-            "size": 120
+            "size": 110,
+            "glow": 180
           },
           "santa": {
             "on": true,
             "every": 70,
-            "bells": 50,
+            "bells": 20,
             "code": "YILBASI10",
             "title": {
               "tr": "Hediyen var!",
