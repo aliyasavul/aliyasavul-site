@@ -505,7 +505,10 @@ body.gated .snow { z-index: 5; }
 .hud .bottom::before { bottom: calc(-16px - env(safe-area-inset-bottom, 0px) - var(--snow-h, 0px)); }
 
 /* New Year: lights on the stone, Santa's team, his present and what is inside it */
-.lights { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lights, .lights-bloom, .lights-glow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* the lights' bloom: blurred by the browser and screened over the stone, so the amber lights up */
+.lights-bloom, .lights-glow { mix-blend-mode: screen; }
+.lights[hidden], .lights-bloom[hidden], .lights-glow[hidden] { display: none; }
 .santa { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
 .gift { position: fixed; left: 0; top: 0; z-index: 5; width: 32px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; animation: gift-glow 1.6s ease-in-out infinite; }
 .gift canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }

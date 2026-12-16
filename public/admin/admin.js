@@ -1546,6 +1546,7 @@ function decoGroup(live) {
     fToggle(l + 'on', 'Taşa ışıklar dolansın', 'Ağaç ışıkları gibi bir tele dizili küçük LED’ler; taşla birlikte döner, kehribarın içinde parlar. Arkada kalanlar taşın içinden yumuşakça görünür.'),
     fSelect(l + 'look', 'Işıkların rengi', [{ value: 'multi', label: 'Renkli LED' }, { value: 'warm', label: 'Sıcak beyaz' }, { value: 'gold', label: 'Altın' }]),
     fRange(l + 'size', 'Işıkların boyutu', { min: 50, max: 250, step: 10, fmt: (v) => '%' + v }),
+    fRange(l + 'glow', 'Işığın etrafa yayılması', { min: 50, max: 200, step: 10, fmt: (v) => '%' + v, info: 'Her ışığın taşın üstüne ve havaya saçtığı renkli parıltı. Yükseldikçe fotoğraftaki gibi daha buğulu olur.' }),
     fToggle(s + 'on', 'Noel Baba geçsin, hediye bıraksın', 'Geyikleriyle ekranın üstünden geçer; hediye karın üstüne düşer.'),
     fRange(s + 'every', 'Kaç saniyede bir geçsin', { min: 20, max: 600, step: 10, fmt: (v) => v + ' sn', info: 'İlk geçişi, siteye girdikten yaklaşık 10 saniye sonra.' }),
     fRange(s + 'bells', 'Çan sesi', { min: 0, max: 100, step: 5, fmt: (v) => (v === 0 ? 'Kapalı' : '%' + v), info: 'Noel Baba geçerken çanlar çalar; sadece ziyaretçinin sitede sesi açıksa. Önizlemede duymak için önce önizlemenin içine bir kez tıkla.' }),
