@@ -84,6 +84,16 @@ export function renderBells() {
   });
 }
 
+// the sleigh bells Ali chose (a 24-second take that loops without a seam); the ones made above are
+// only for when the file cannot be loaded
+const BELLS = '/assets/sleigh-bells.mp3';
+function loadBells(ctx) {
+  return fetch(BELLS)
+    .then((r) => { if (!r.ok) throw new Error('bells'); return r.arrayBuffer(); })
+    .then((b) => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no)))
+    .catch(() => renderBells());
+}
+
 // the bells while Santa passes; browsers let sound start only after a click or a key, so the first
 // one wakes the audio up
 function createBells() {
@@ -92,8 +102,8 @@ function createBells() {
   const wake = () => {
     if (!AC) return;
     try { if (!ctx) ctx = new AC(); if (ctx.state === 'suspended') ctx.resume().catch(() => {}); } catch (e) { /* no sound */ }
-    // make the bells now, so they are ready when he comes
-    if (!making && (window.OfflineAudioContext || window.webkitOfflineAudioContext)) making = renderBells().then((b) => { buf = b; }).catch(() => {});
+    // load the bells now, so they are ready when he comes
+    if (!making && ctx) making = loadBells(ctx).then((b) => { buf = b; }).catch(() => {});
   };
   window.addEventListener('pointerdown', wake, { capture: true, passive: true });
   window.addEventListener('keydown', wake, { capture: true });
@@ -115,8 +125,9 @@ function createBells() {
     async start(volume) {
       try {
         if (!ctx || ctx.state !== 'running') return; // no click yet: stay quiet
-        if (!making) making = renderBells().then((b) => { buf = b; });
+        if (!making) making = loadBells(ctx).then((b) => { buf = b; });
         await making;
+        if (!buf) return;
         stop(true);
         src = ctx.createBufferSource();
         src.buffer = buf;
@@ -125,11 +136,11 @@ function createBells() {
         const t = ctx.currentTime;
         // he comes from afar: the bells swell in, and fade as he goes
         gain.gain.setValueAtTime(0, t);
-        gain.gain.linearRampToValueAtTime(volume * 0.5, t + 2.4);
+        gain.gain.linearRampToValueAtTime(volume * 0.9, t + 2.4);
         pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
         src.connect(gain);
         (pan ? gain.connect(pan) : gain).connect(ctx.destination);
-        src.start(0, Math.random() * 4);
+        src.start(0, Math.random() * 3);
       } catch (e) { /* no sound, no harm */ }
     },
     // -1 at the left edge of the screen, 1 at the right: the bells follow him
