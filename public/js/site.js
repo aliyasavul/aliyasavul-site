@@ -700,7 +700,7 @@ function tracksOf() {
   const out = [];
   for (const r of (w && w.recordings) || []) {
     const src = safeUrl(r && r.src, { allowBlob: true });
-    if (!src || !(/^\/uploads\/[a-z0-9-]+\.(mp3|m4a)$/i.test(src) || /^blob:/.test(src))) continue;
+    if (!src || !(/^\/uploads\/[a-z0-9-]+\.(mp3|m4a|flac)$/i.test(src) || /^blob:/.test(src))) continue;
     out.push({ src, title: t(r.title, lang) || S('recordings'), dur: Math.max(0, Math.round(Number(r.duration) || 0)) });
   }
   return out;

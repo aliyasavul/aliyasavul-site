@@ -14,7 +14,7 @@ Portfolyo'ya yüklediğin kayıtlar sitenin müziğidir: ziyaretçi sesi açınc
 
 Her yayın bir sürüm olarak saklanır. Beğenmediğin bir değişikliği panelde **Geçmiş sürümler** bölümünden geri alabilirsin.
 
-Dosyalar en fazla 24 MB olabilir. Fotoğraflar yüklenirken otomatik küçültülür.
+Dosyalar en fazla 24 MB olabilir. WAV ve AIFF kayıtlar tarayıcında kayıpsız FLAC'a sıkıştırılır (sesi birebir aynı kalır, dosya genelde %30–50 küçülür); FLAC hali de sığmazsa panel 16 bit FLAC, 320 kbps MP3 ya da FLAC'ı indirme seçeneklerini sorar. **Efektler › Kayıpsız sıkıştırma** ile tek bir dosyayı ayrıca sıkıştırabilirsin. Fotoğraflar yüklenirken otomatik küçültülür.
 
 ## Nasıl çalışıyor?
 

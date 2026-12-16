@@ -496,7 +496,10 @@ body.mute-site .sound, body.mute-site .gate-sound, body.mute-site .now { visibil
 /* the panel's preview points at what a setting changes */
 .ay-hl { outline: 2px dashed var(--accent) !important; outline-offset: 5px; }
 
-/* the New Year snow: over the page but under the corner buttons, and over the start screen too */
-.snow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+/* the New Year snow: over the page and the start screen, under the photo and video viewer */
+/* (the buttons along the bottom move up to stand on the drift, and their shade still reaches the
+   bottom of the screen, so nothing darkens the snow or cuts across the stone) */
+.snow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
 body.gated .snow { z-index: 5; }
 .hud .bottom { transform: translateY(calc(-1 * var(--snow-h, 0px))); transition: transform .8s ease; }
+.hud .bottom::before { bottom: calc(-16px - env(safe-area-inset-bottom, 0px) - var(--snow-h, 0px)); }

@@ -1,6 +1,7 @@
 // The shoveler of the snow mode: a little pixel Ali in the spirit of Stardew Valley and Pokémon
-// sprites. Long curly hair with red ends, round glasses, a short beard, a plaid jacket over a
-// black hoodie, jeans, and a black guitar on his back. The frames are drawn here from simple
+// sprites. Long curly hair with red ends, round glasses, a short beard, a black t-shirt, black
+// jeans, and a black guitar on his back. Dark clothes get a soft light edge so he shows on the
+// dark site. The frames are drawn here from simple
 // shapes, then outlined and lit from the front, so they are easy to change.
 export const FW = 48, FH = 46;
 export const AX = 21; // the column he stands on
@@ -11,11 +12,8 @@ const T = {
   tips: ['#5f1f2c', '#8e2e40', '#b44a5c'],
   skin: ['#dc9e80', '#f3c6a3', '#ffdcc0'],
   beard: ['#6b432d', '#8a5b3d', '#a8774f'],
-  hood: ['#151318', '#211e26', '#332f3a'],
-  plaid: ['#bcab8d', '#e2d4b6', '#f3e9d3'],
-  check: ['#3c3842', '#4f4a57', '#625d6b'],
-  tan: ['#93744a', '#b48f59', '#cda873'],
-  jeans: ['#2b4270', '#3c5a91', '#5576ac'],
+  tee: ['#141218', '#221f27', '#38343f'],
+  jeans: ['#121116', '#1e1c23', '#323039'],
   shoe: ['#141216', '#26222b', '#433e49'],
   wood: ['#7a522e', '#a6723e', '#c8945f'],
   metal: ['#76818e', '#aeb9c6', '#e2e9ef'],
@@ -25,6 +23,7 @@ const T = {
 };
 
 const N = FW * FH;
+const RIM = '#5b5560'; // the light edge of the black clothes
 const darker = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k)).toString(16).padStart(2, '0')).join('');
 
 // shapes, as tests on a pixel's centre
@@ -43,7 +42,7 @@ const not = (f) => (x, y) => !f(x, y);
 
 // one part of him: its outline first (over whatever is behind it), then its pixels, lit from the
 // top front. paint() can give a pixel its own colour (a pattern, a beard).
-function put(g, test, tones, { line = true, paint = null, dim = 0, rim = '' } = {}) {
+function put(g, test, tones, { line = true, paint = null, dim = 0, rim = '', rimBg = '' } = {}) {
   const m = new Uint8Array(N);
   let sx = 0, sy = 0, n = 0, x0 = FW, x1 = 0, y0 = FH, y1 = 0;
   for (let y = 0; y < FH; y++) {
@@ -56,6 +55,8 @@ function put(g, test, tones, { line = true, paint = null, dim = 0, rim = '' } = 
   }
   if (!n) return;
   const cx = sx / n, cy = sy / n, rx = Math.max(1.5, (x1 - x0) / 2), ry = Math.max(1.5, (y1 - y0) / 2);
+  // rimBg: a light edge only where the part meets the empty background
+  const bg = rimBg ? g.map((c) => c === null) : null;
   if (line) {
     const o = darker(tones[0], 0.45);
     for (let i = 0; i < N; i++) {
@@ -75,6 +76,7 @@ function put(g, test, tones, { line = true, paint = null, dim = 0, rim = '' } = 
     g[i] = (paint && paint(x, y, k)) || tones[k];
     // a light edge, like the binding of a guitar
     if (rim && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !m[(y + dy) * FW + x + dx])) g[i] = rim;
+    if (bg && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const u = x + dx, v = y + dy; return u < 0 || u >= FW || v < 0 || v >= FH || (!m[v * FW + u] && bg[v * FW + u]); })) g[i] = rimBg;
   }
 }
 
@@ -98,14 +100,12 @@ function curly(g, spots, hy) {
   }
 }
 
-// the plaid of the jacket
-const plaid = (x, y, k) => {
-  const v = x % 6 === 1, h = y % 6 === 3;
-  if (v && h) return T.check[Math.max(0, k - 1)];
-  if (v || h) return T.check[k];
-  if (x % 6 === 4 || y % 6 === 0) return T.tan[k];
-  return null;
-};
+// an arm: the short sleeve of the t-shirt, then the bare forearm
+function arm(g, sh, hand, dim) {
+  const ex = sh[0] + (hand[0] - sh[0]) * 0.45, ey = sh[1] + (hand[1] - sh[1]) * 0.45;
+  put(g, seg(ex, ey, hand[0], hand[1], 1.6), T.skin, { dim });
+  put(g, seg(sh[0], sh[1], ex, ey, 2.4), T.tee, { dim, rimBg: dim ? '' : RIM });
+}
 
 // where the blade is: its joint with the handle and how far it is tipped up
 function blade(lift) {
@@ -130,17 +130,17 @@ function build(pose) {
   // his hands: one at the top of the handle (or on the grip when lifting), one lower down
   const far = lift ? [25.4, 32.3 + b] : [30.2, 25.6 + b];
   const near = lift ? [32, 28.9 + b] : [33.6, 30.1 + b];
-  put(g, seg(19, 23 + b, far[0] - 1.2, far[1] - 0.5, 2.2), T.plaid, { paint: plaid, dim: 1 });
+  arm(g, [19, 23 + b], far, 1);
 
   // legs and shoes, the back one a little darker
   const feet = pose === 'pushA' ? [15.5, 27.5] : [19.5, 24];
   feet.forEach((ax, i) => {
-    put(g, seg(i ? 23 : 19.5, 33 + b, ax, 41.5, 2.6), T.jeans, { dim: i ? 0 : 1 });
+    put(g, seg(i ? 23 : 19.5, 33 + b, ax, 41.5, 2.6), T.jeans, { dim: i ? 0 : 1, rimBg: i ? RIM : '' });
     put(g, all(seg(ax - 1.2, 43.6, ax + 3, 43.6, 2.1), (x, y) => y < 46), T.shoe, { paint: (x, y) => (y === 45 ? '#5c5662' : null) });
   });
 
-  // the body: the black hoodie at the front, the open plaid jacket over it
-  put(g, all(oval(21.5, 27 + b, 8.2, 7.8), (x, y) => y < 34.6 + b), T.plaid, { paint: (x, y, k) => (x >= 27 ? T.hood[k] : plaid(x, y, k)) });
+  // the body, in a black t-shirt
+  put(g, all(oval(21.5, 27 + b, 8.2, 7.8), (x, y) => y < 34.6 + b), T.tee, { rimBg: RIM });
 
   // hair: a big curly mass, long down his back, with red ends
   const spots = [];
@@ -195,7 +195,7 @@ function build(pose) {
 
   // the hands go over the handle; the near arm over everything
   put(g, disc(far[0], far[1], 1.7), T.skin);
-  put(g, seg(24.6, 23 + b, near[0] - 1.6, near[1] - 0.9, 2.3), T.plaid, { paint: plaid });
+  arm(g, [24.6, 23 + b], near, 0);
   put(g, disc(near[0], near[1], 1.8), T.skin);
   return g;
 }

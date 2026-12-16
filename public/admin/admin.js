@@ -280,10 +280,17 @@ async function uploadLogo(file) {
   return { src: await addUpload(blob, 'logo', file.name, ext), width: Math.round(w) || 1926, height: Math.round(ht) || 816 };
 }
 async function uploadAudio(file) {
-  checkSize(file);
-  const m = file.name.match(/\.([a-z0-9]{2,4})$/i);
+  const m = file.name.match(/\.([a-z0-9]{2,5})$/i);
   const ext = (m ? m[1] : 'mp3').toLowerCase();
-  if (!/^audio\//.test(file.type) && !['mp3', 'm4a', 'aac', 'ogg', 'wav'].includes(ext)) throw new UserError('Ses dosyası MP3, M4A, OGG ya da WAV olmalı.');
+  if (!/^audio\//.test(file.type) && !['mp3', 'm4a', 'aac', 'ogg', 'wav', 'wave', 'aif', 'aiff', 'flac'].includes(ext)) throw new UserError('Ses dosyası MP3, M4A, OGG, FLAC, WAV ya da AIFF olmalı.');
+  // a WAV or AIFF master is packed into FLAC first, without losing anything
+  if (isPcm(file)) {
+    const r = await packLossless(file);
+    if (!r) return null;
+    if (r !== 'mp3') return addUpload(r.blob, 'riff', file.name, 'flac');
+    return addUpload(await mp3Encode(await decodeAudio(file), 320), 'riff', file.name, 'mp3');
+  }
+  checkSize(file);
   if (file.size > 10 * 1048576) toast('Dosya büyük; sitenin hızlı açılması için MP3 öneririm.', { ms: 5000 });
   return addUpload(file, 'riff', file.name, ext);
 }
@@ -747,8 +754,9 @@ function tabDesign() {
 
 function audioBox() {
   const src = get('audio.src');
-  const [btn, input] = fileButton(src ? 'Başka bir riff yükle' : 'Riff yükle (MP3)', 'audio/*,.mp3,.m4a,.ogg,.wav', false, (files) => withBusy('Ses dosyası hazırlanıyor…', async () => {
+  const [btn, input] = fileButton(src ? 'Başka bir riff yükle' : 'Riff yükle', 'audio/*,.mp3,.m4a,.ogg,.wav,.wave,.aif,.aiff,.flac', false, (files) => withBusy('Ses dosyası hazırlanıyor…', async () => {
     const p = await uploadAudio(files[0]);
+    if (!p) return;
     set('audio.src', p, { rerender: true });
     if (!t(get('audio.title'), 'tr') || t(get('audio.title'), 'tr') === 'Ambiyans') set('audio.title', bi(files[0].name.replace(/\.[^.]+$/, ''), files[0].name.replace(/\.[^.]+$/, '')), { rerender: true });
     toast('Riff eklendi. Önizlemede ses düğmesiyle dinleyebilirsin.');
@@ -770,6 +778,7 @@ function tabEffects() {
       fRange('theme.effects.parallax', 'Mouse ile hafif kayma', { fmt: (v) => (v === 0 ? 'Yok' : String(v)) })),
     groupA('Ses', 'Ziyaretçi “Başlamak için tıkla” deyince bu ses döngü halinde çalar.', resetBtn('sound', 'Ses ayarları'),
       audioBox(), fBi('audio.title', 'Alt köşede görünen parça adı'), fRange('audio.volume', 'Ses seviyesi', { fmt: (v) => '%' + v })),
+    group('Kayıpsız sıkıştırma', 'WAV ya da AIFF dosyanı sesi hiç değiştirmeden FLAC’a çevirir: çalan ses bit bit aynıdır, dosya genelde %30–50 küçülür. Sitede bir dosya en fazla 24 MB olabilir. Kayıtlar ve çalan ses, yüklediğin WAV’ları da kendiliğinden böyle sıkıştırır.', flacBox()),
   ];
 }
 
@@ -1050,6 +1059,108 @@ function mp3Encode(audio, kbps, onProgress) {
     w.postMessage({ left, right, sampleRate: audio.sampleRate, kbps }, right ? [left.buffer, right.buffer] : [left.buffer]);
   });
 }
+/* ---- lossless: WAV and AIFF masters packed into FLAC in the browser, every sample kept ---- */
+const isPcm = (file) => /\.(wav|wave|aif|aiff|aifc)$/i.test(file.name) || /^audio\/(wav|x-wav|wave|vnd\.wave|aiff|x-aiff)$/i.test(file.type);
+const mbs = (bytes) => (bytes / 1048576).toFixed(1).replace('.', ',') + ' MB';
+async function flacEncode(file, { cd = false, onProgress } = {}) {
+  const buf = await file.arrayBuffer();
+  return new Promise((resolve, reject) => {
+    const w = new Worker('/admin/flac-worker.js');
+    w.onmessage = (e) => {
+      const m = e.data || {};
+      if (m.progress != null) { if (onProgress) onProgress(m.progress); return; }
+      w.terminate();
+      if (m.done) resolve({ ...m.info, blob: new Blob([m.flac], { type: 'audio/flac' }) });
+      else reject(new UserError('“' + file.name + '” FLAC’a çevrilemedi' + (m.error ? ': ' + m.error : '.')));
+    };
+    w.onerror = () => { w.terminate(); reject(new UserError('FLAC’a çevrilemedi. Sayfayı yenileyip tekrar dene.')); };
+    w.postMessage({ buf, cd }, [buf]);
+  });
+}
+function saveFile(blob, name) {
+  const a = h('a', { href: URL.createObjectURL(blob), download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+// a question with a few answers, one button each
+function choose({ title, body, options }) {
+  return new Promise((resolve) => {
+    const d = h('dialog');
+    const done = (v) => { d.close(); d.remove(); resolve(v); };
+    d.append(h('form', { method: 'dialog' }, h('h2', { text: title }), h('p', { text: body }),
+      h('div', { class: 'actions' }, options.map((o) => h('button', { type: 'button', class: 'btn' + (o.primary ? ' primary' : ''), onclick: () => done(o.value) }, o.label)))));
+    d.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
+    document.body.append(d);
+    d.showModal();
+  });
+}
+// a WAV or AIFF master as small as it gets without losing anything. When even that is over the
+// site's 24 MB the choice is his: a 16-bit FLAC, a 320 kbps MP3, or the FLAC kept on his computer
+async function packLossless(file) {
+  const label = '“' + niceName(file.name) + '”';
+  const step = (what) => (p) => toast(label + ' ' + what + '… %' + Math.round(p * 100), { ms: 600000 });
+  const r = await flacEncode(file, { onProgress: step('kayıpsız sıkıştırılıyor') });
+  if (r.blob.size <= MAX_FILE) {
+    toast(label + ': ' + mbs(file.size) + ' → ' + mbs(r.blob.size) + ' FLAC, ' + (r.exact ? 'sesi birebir aynı.' : r.note + '.'), { ms: 6000 });
+    return r;
+  }
+  const cd = r.srcBits > 16 ? await flacEncode(file, { cd: true, onProgress: step('16 bit olarak deneniyor') }) : null;
+  const cdFits = !!cd && cd.blob.size <= MAX_FILE;
+  const choice = await choose({
+    title: 'Kayıpsız hali de 24 MB’yi geçiyor',
+    body: label + ' kayıpsız FLAC olarak ' + mbs(r.blob.size) + ' (WAV ' + mbs(file.size) + '). Sitede bir dosya en fazla 24 MB olabilir.'
+      + (cd ? (cdFits ? ' 16 bit (CD kalitesi) FLAC olarak ' + mbs(cd.blob.size) + ' ve sığıyor: farkı duyulmaz ama birebir aynı ses değildir.' : ' 16 bit FLAC olarak da ' + mbs(cd.blob.size) + ', o da sığmıyor.') : '')
+      + ' İstersen 320 kbps MP3 yapabilirim ya da kayıpsız FLAC’ı bilgisayarına indirebilirsin.',
+    options: [
+      cdFits ? { label: '16 bit FLAC (' + mbs(cd.blob.size) + ')', value: 'cd', primary: true } : null,
+      { label: '320 kbps MP3', value: 'mp3', primary: !cdFits },
+      { label: 'FLAC’ı indir', value: 'save' },
+      { label: 'Vazgeç', value: null },
+    ].filter(Boolean),
+  });
+  if (choice === 'cd') return cd;
+  if (choice === 'save') saveFile(r.blob, niceName(file.name) + '.flac');
+  return choice === 'mp3' ? 'mp3' : null;
+}
+// the small tool in Efektler: pack one master, then put it where it is needed
+function flacBox() {
+  const last = S.flacLast;
+  const pack = (file, cd) => withBusy(cd ? '16 bit yapılıyor…' : 'Sıkıştırılıyor…', async () => {
+    if (!isPcm(file)) throw new UserError('Burada WAV ya da AIFF dosyası sıkıştırılır.');
+    const label = '“' + niceName(file.name) + '”';
+    S.flacLast = { file, r: await flacEncode(file, { cd, onProgress: (p) => toast(label + (cd ? ' 16 bit yapılıyor… %' : ' kayıpsız sıkıştırılıyor… %') + Math.round(p * 100), { ms: 600000 }) }) };
+    toast(label + ' hazır.');
+    renderTab();
+  });
+  const [btn, input] = fileButton('WAV ya da AIFF seç', '.wav,.wave,.aif,.aiff,audio/wav,audio/x-wav,audio/aiff', false, (files) => pack(files[0], false), 'music');
+  const kids = [h('div', { class: 'row' }, btn, input)];
+  if (last) {
+    const { file, r } = last, fits = r.blob.size <= MAX_FILE, name = niceName(file.name);
+    kids.push(h('p', { class: 'f-h flac-res', text: name + ': ' + mbs(file.size) + ' → ' + mbs(r.blob.size) + ' FLAC (%' + Math.max(0, Math.round((1 - r.blob.size / file.size) * 100)) + ' küçüldü) · '
+      + (r.exact ? 'kayıpsız, sesi birebir aynı' : r.note) + ' · ' + r.bits + ' bit, ' + String(r.rate / 1000).replace('.', ',') + ' kHz, ' + mmss(r.duration) }));
+    const canCd = !fits && r.srcBits > 16 && r.bits > 16;
+    if (!fits) kids.push(h('p', { class: 'f-h', text: 'Bu hali sitenin 24 MB sınırını geçiyor.' + (canCd ? ' 16 bit (CD kalitesi) olarak dene: dosya küçülür, farkı duyulmaz ama birebir aynı ses değildir.' : ' Portfolyo › Kayıtlar’a yüklersen 320 kbps MP3 yapabilirim.') }));
+    const put = (where) => withBusy('Ekleniyor…', async () => {
+      if (where === 'rec') {
+        get('sections.@work.recordings').push({ src: await addUpload(r.blob, 'kayit', file.name, 'flac'), title: bi(name, name), artist: '', roles: [], duration: Math.round(r.duration * 10) / 10, peaks: r.peaks, kbps: Math.round((r.blob.size * 8) / Math.max(1, r.duration) / 1000) });
+        changed({ rerender: true });
+        toast('Kayıtlara eklendi. Yayınla’ya basınca sitede çalar.');
+      } else {
+        set('audio.src', await addUpload(r.blob, 'riff', file.name, 'flac'), { rerender: true });
+        toast('Çalan ses yapıldı.');
+      }
+    });
+    kids.push(h('div', { class: 'row' },
+      fits ? h('button', { type: 'button', class: 'btn small primary', onclick: () => put('rec') }, 'Kayıtlara ekle') : null,
+      fits ? h('button', { type: 'button', class: 'btn small', onclick: () => put('riff') }, 'Çalan ses yap') : null,
+      canCd ? h('button', { type: 'button', class: 'btn small primary', onclick: () => pack(file, true) }, '16 bit olarak dene') : null,
+      h('button', { type: 'button', class: 'btn small', onclick: () => saveFile(r.blob, name + '.flac') }, 'FLAC’ı indir')));
+  }
+  return h('div', { class: 'f' }, ...kids);
+}
+
 // the outline of the song for the player on the site: 160 bars, one byte each
 function peaksOf(audio, n = 160) {
   const chans = [];
@@ -1072,8 +1183,18 @@ async function uploadRecording(file, onProgress) {
   const m = file.name.match(/\.([a-z0-9]{2,5})$/i);
   const ext = (m ? m[1] : '').toLowerCase();
   if (!/^audio\//.test(file.type) && !['wav', 'wave', 'aif', 'aiff', 'flac', 'mp3', 'm4a', 'aac', 'ogg'].includes(ext)) throw new UserError('“' + file.name + '” bir ses dosyası gibi görünmüyor.');
+  // WAV and AIFF masters go up as lossless FLAC when they fit (he decides when they do not)
+  if (isPcm(file)) {
+    const r = await packLossless(file);
+    if (!r) return null;
+    if (r !== 'mp3') return { duration: Math.round(r.duration * 10) / 10, peaks: r.peaks, src: await addUpload(r.blob, 'kayit', file.name, 'flac'), kbps: Math.round((r.blob.size * 8) / Math.max(1, r.duration) / 1000) };
+  }
   const audio = await decodeAudio(file);
   const secs = audio.duration;
+  // a FLAC that already fits goes up as it is
+  if ((ext === 'flac' || /audio\/(x-)?flac/.test(file.type)) && file.size <= MAX_FILE) {
+    return { duration: Math.round(secs * 10) / 10, peaks: peaksOf(audio), src: await addUpload(file, 'kayit', file.name, 'flac'), kbps: Math.round((file.size * 8) / Math.max(1, secs) / 1000) };
+  }
   const base = { duration: Math.round(secs * 10) / 10, peaks: peaksOf(audio) };
   // an MP3 or AAC file that is already small enough goes up as it is: encoding it again would only lose quality
   const lossy = ext === 'mp3' || ext === 'm4a' || ext === 'aac' || /audio\/(mpeg|mp3|mp4|aac|x-m4a)/.test(file.type);
@@ -1090,22 +1211,25 @@ let recBusy = false;
 async function addRecordings(files) {
   if (recBusy) { toast('Önceki kayıt hâlâ çevriliyor, bitince tekrar dene.'); return; }
   recBusy = true;
+  let added = 0;
   try {
     for (const [n, file] of files.entries()) {
       const label = '“' + niceName(file.name) + '”' + (files.length > 1 ? ' (' + (n + 1) + '/' + files.length + ')' : '');
       toast(label + ' açılıyor…', { ms: 600000 });
       try {
         const r = await uploadRecording(file, (p) => toast(label + ' MP3’e çevriliyor… %' + Math.round(p * 100), { ms: 600000 }));
+        if (!r) continue;
         const list = get('sections.@work.recordings');
         const name = niceName(file.name);
         list.push({ src: r.src, title: bi(name, name), artist: '', roles: [], duration: r.duration, peaks: r.peaks, kbps: r.kbps });
         changed({ rerender: true });
+        added++;
       } catch (e) {
         toast(errorText(e), { error: true, ms: 9000 });
         return;
       }
     }
-    toast((files.length > 1 ? files.length + ' kayıt' : 'Kayıt') + ' eklendi. Önizlemede Portfolyo’da dinleyebilirsin; Yayınla’ya basınca sitede görünür.', { ms: 7000 });
+    if (added) toast((added > 1 ? added + ' kayıt' : 'Kayıt') + ' eklendi. Önizlemede Portfolyo’da dinleyebilirsin; Yayınla’ya basınca sitede görünür.', { ms: 7000 });
   } finally {
     recBusy = false;
   }
@@ -1114,7 +1238,7 @@ function recFields(ip, item) {
   const size = S.uploads.has(item.src) ? S.uploads.get(item.src).blob.size : 0;
   return [
     item.src ? h('audio', { class: 'rec-audio', controls: true, preload: 'none', src: previewSrc(item.src) }) : null,
-    help([mmss(item.duration), item.kbps ? item.kbps + ' kbps MP3' : '', size ? (size / 1048576).toFixed(1).replace('.', ',') + ' MB' : ''].filter(Boolean).join(' · ')),
+    help([mmss(item.duration), /\.flac$/i.test(item.src) ? 'FLAC' : item.kbps ? item.kbps + ' kbps MP3' : '', size ? (size / 1048576).toFixed(1).replace('.', ',') + ' MB' : ''].filter(Boolean).join(' · ')),
     fBi(ip + '.title', 'Kayıt adı'),
     fText(ip + '.artist', 'Sanatçı ya da grup', { placeholder: 'İsteğe bağlı' }),
     rolesField(ip, item),
@@ -1152,7 +1276,7 @@ function tabWork() {
       path: p + '.videos', itemTitle: (it) => t(it.title, 'tr') || (youtubeId(it.url) ? 'Video' : 'Yeni video'),
       fields: videoFields, newItem: () => ({ url: '', title: bi() }), addLabel: 'Video ekle', empty: 'Henüz video yok.',
     })),
-    group('Kayıtlar', 'Kendi kayıtların: WAV, AIFF, FLAC ya da MP3 yükle. WAV dosyası senin tarayıcında 320 kbps MP3’e çevrilir; dinleyen kalite farkı duymaz, sitede de beklemeden çalar. WAV’ın bilgisayarında kalır, sadece MP3 yüklenir. Sitede Portfolyo’da, şarkının dalga formunu gösteren bir oynatıcıyla çıkar; kayıtların aynı zamanda sitenin müziği: ziyaretçi sesi açınca karışık sırayla çalar; sol altta adı, önceki/sonraki ve durdur tuşları görünür.', recordingsBox(p)),
+    group('Kayıtlar', 'Kendi kayıtların: WAV, AIFF, FLAC ya da MP3 yükle. WAV ve AIFF senin tarayıcında kayıpsız FLAC’a sıkıştırılır, sesi birebir aynı kalır. FLAC hali sitenin 24 MB sınırını geçerse ne yapılacağını sana sorar. WAV’ın bilgisayarında kalır. Sitede Portfolyo’da, şarkının dalga formunu gösteren bir oynatıcıyla çıkar; kayıtların aynı zamanda sitenin müziği: ziyaretçi sesi açınca karışık sırayla çalar; sol altta adı, önceki/sonraki ve durdur tuşları görünür.', recordingsBox(p)),
     group('Spotify şarkıları', 'Aranjesini, kaydını ya da bestesini yaptığın şarkılar. Spotify’da şarkının yanındaki üç nokta › Paylaş › Şarkı bağlantısını kopyala, buraya yapıştır; adı ve kapağı kendiliğinden gelir. Albüm ya da çalma listesi linki de olur. Sitede Spotify’ın kendi küçük oynatıcısı olarak görünür; ziyaretçi play’e basınca hemen çalar ve sitenin müziği durur.', listEditor({
       path: p + '.tracks', itemTitle: (it) => t(it.title, 'tr') || (spotifyRef(it.url) ? 'Şarkı' : 'Yeni şarkı'),
       fields: trackFields, newItem: () => ({ url: '', title: bi(), artist: '', cover: '', roles: [] }), addLabel: 'Şarkı ekle', empty: 'Henüz şarkı yok.',

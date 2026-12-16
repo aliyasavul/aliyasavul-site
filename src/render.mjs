@@ -711,7 +711,7 @@ function panelInner(cfg, s, lang) {
     const recs = (s.recordings || []).map((r, i) => {
       // the site's own uploads; blob: links are the panel's preview of a file that is not published yet
       const src = safeUrl(r && r.src, { allowBlob: true });
-      if (!src || !(/^\/uploads\/[a-z0-9-]+\.(mp3|m4a)$/i.test(src) || /^blob:/.test(src))) return '';
+      if (!src || !(/^\/uploads\/[a-z0-9-]+\.(mp3|m4a|flac)$/i.test(src) || /^blob:/.test(src))) return '';
       const title = L(r.title) || L(cfg.strings.recordings);
       const roles = rolesText(r.roles, L);
       const artist = typeof r.artist === 'string' ? r.artist.trim() : '';
