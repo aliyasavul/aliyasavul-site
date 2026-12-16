@@ -96,7 +96,7 @@ export const DEFAULTS = {
     snow: { on: false, amount: 50, size: 100, speed: 100, pile: true, depth: 28, shovel: true, every: 40, look: 'color' },
     // lights wound round the stone, and Santa now and then flying over the top with his reindeer,
     // dropping a present that holds a discount code (every: seconds between his flights)
-    lights: { on: false, look: 'multi' },
+    lights: { on: false, look: 'warm' },
     santa: { on: false, every: 70, code: 'YILBASI10', title: bi('Hediyen var!', 'A present for you!'), text: bi('Yeni yıla özel derslerde %10 indirim. Bana yazarken bu kodu gönder.', '10% off lessons for the new year. Send me this code when you get in touch.') },
   },
   // saved looks (for example a New Year theme) that can switch on by themselves between two dates
@@ -321,7 +321,7 @@ function sanitizeTheme(th) {
   if (!['color', 'gb', 'site'].includes(sn.look)) sn.look = base.snow.look;
   const li = th.lights;
   li.on = li.on === true;
-  if (!['multi', 'warm', 'gold'].includes(li.look)) li.look = base.lights.look;
+  if (!['warm', 'gold', 'multi'].includes(li.look)) li.look = base.lights.look;
   const sa = th.santa;
   sa.on = sa.on === true;
   sa.every = clampNum(sa.every, 20, 600, base.santa.every);

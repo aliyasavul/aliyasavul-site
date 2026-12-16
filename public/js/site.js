@@ -61,7 +61,7 @@ function applyTheme() {
 function decorate() {
   snow.set(cfg.theme.snow, cfg.theme.colors.accent);
   santa.set(cfg.theme.santa, (v) => t(v, lang));
-  if (lights) lights.set(stone3d ? cfg.theme.lights : null);
+  if (lights) lights.set(stone3d ? cfg.theme.lights : null, cfg.theme.colors.glow);
 }
 
 function renderAll() {

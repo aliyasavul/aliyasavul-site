@@ -25,8 +25,9 @@ function onStone(f, a, lift) {
 const F0 = 0.08, F1 = 0.92, TURNS = 3.5;
 const turn = (f) => 0.6 + ((f - F0) / (F1 - F0)) * TURNS * TAU;
 const WIRE = Array.from({ length: 300 }, (_, i) => { const f = F0 + ((F1 - F0) * i) / 299; return onStone(f, turn(f), 0.012); });
-const BULBS = Array.from({ length: 60 }, (_, i) => { const f = F0 + ((F1 - F0) * (i + 0.5)) / 60; return { ...onStone(f, turn(f), 0.03), c: i % 4, ph: (i * 2.39) % TAU }; });
-const LOOKS = { multi: ['#ff4545', '#45e070', '#ffd34d', '#52a8ff'], warm: ['#ffd9a6'], gold: ['#ffc54d'] };
+const BULBS = Array.from({ length: 84 }, (_, i) => { const f = F0 + ((F1 - F0) * (i + 0.5)) / 84; return { ...onStone(f, turn(f), 0.01), c: i % 4, ph: (i * 2.39) % TAU }; });
+// warm fairy lights by default; the coloured ones are soft, so they still sit well in the amber
+const LOOKS = { warm: ['#ffe0ad'], gold: ['#ffc45c'], multi: ['#ff9c8a', '#a8eab2', '#ffe28e', '#a9cdff'] };
 
 // the same turns as stone.js: column-major 3x3
 function rotY(a) { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 1, 0, s, 0, c]; }
@@ -39,22 +40,30 @@ function mul(a, b) {
 }
 const apply = (m, v) => [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]];
 
-// a soft round light, drawn once for every colour
-function glow(color) {
-  const s = 64, c = document.createElement('canvas');
-  c.width = c.height = s;
-  const g = c.getContext('2d'), gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-  gr.addColorStop(0, '#ffffff');
-  gr.addColorStop(0.16, color);
-  gr.addColorStop(0.4, color + '70');
+// a soft round light, drawn once for every colour, and the wider glow it throws on the amber
+function glow(color, core) {
+  const n = 64, c = document.createElement('canvas');
+  c.width = c.height = n;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+  if (core) {
+    gr.addColorStop(0, '#fff8ec');
+    gr.addColorStop(0.2, color);
+    gr.addColorStop(0.5, color + '55');
+  } else {
+    gr.addColorStop(0, color + 'aa');
+    gr.addColorStop(0.45, color + '33');
+  }
   gr.addColorStop(1, color + '00');
   g.fillStyle = gr;
-  g.fillRect(0, 0, s, s);
+  g.fillRect(0, 0, n, n);
   return c;
 }
+const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+// an uneven, gentle twinkle, different for every bulb
+const flicker = (t, ph) => 0.7 + 0.18 * Math.sin(t * 1.6 + ph) + 0.12 * Math.sin(t * 4.1 + ph * 2.3);
 
 export function createLights(glCanvas, { reduce = false } = {}) {
-  let on = false, cv = null, ctx = null, cam = null, raf = 0, W = 0, H = 0, dpr = 1, sprites = [];
+  let on = false, cv = null, ctx = null, cam = null, raf = 0, W = 0, H = 0, dpr = 1, sprites = [], halo = null;
 
   function mount() {
     cv = document.createElement('canvas');
@@ -75,9 +84,11 @@ export function createLights(glCanvas, { reduce = false } = {}) {
     cv.height = Math.round(H * dpr);
   }
 
-  function set(o) {
+  // tint: the colour of the stone's glow, which the lights take on through the amber
+  function set(o, tint) {
     on = !!(o && o.on);
-    sprites = (LOOKS[o && o.look] || LOOKS.multi).map(glow);
+    sprites = (LOOKS[o && o.look] || LOOKS.warm).map((c) => glow(c, true));
+    halo = glow(/^#[0-9a-f]{6}$/i.test(tint || '') ? tint : '#ffa040', false);
     if (on) { if (!cv) mount(); cv.hidden = false; if (!raf) raf = requestAnimationFrame(frame); }
     else if (cv) cv.hidden = true;
   }
@@ -98,32 +109,42 @@ export function createLights(glCanvas, { reduce = false } = {}) {
     const M = mul(rotZ(roll), mul(rotX(pitch), mul(lean, rotY(yaw))));
     const at = (pt) => {
       const q = apply(M, pt.p), k = v[2] / (FOCAL * (dist - q[2]));
-      return { x: W / 2 + (q[0] * k + v[0]) * H, y: H / 2 - (q[1] * k + v[1]) * H, px: k * H, front: apply(M, pt.n)[2] > 0 };
+      return { x: W / 2 + (q[0] * k + v[0]) * H, y: H / 2 - (q[1] * k + v[1]) * H, px: k * H, nz: apply(M, pt.n)[2] };
     };
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, W, H);
-    const wire = WIRE.map(at), bulbs = BULBS.map((b) => ({ ...b, ...at(b) }));
-    // the far side first, faintly through the amber; then the near side
-    for (const front of [false, true]) {
-      c.beginPath();
-      let pen = false;
-      for (const w of wire) {
-        if (w.front !== front) { pen = false; continue; }
-        if (pen) c.lineTo(w.x, w.y);
-        else { c.moveTo(w.x, w.y); pen = true; }
-      }
-      c.globalAlpha = 1;
-      c.lineWidth = Math.max(1, wire[0].px * 0.006);
-      c.strokeStyle = front ? 'rgba(16, 32, 20, 0.85)' : 'rgba(16, 32, 20, 0.22)';
-      c.stroke();
-      for (const b of bulbs) {
-        if (b.front !== front) continue;
-        const r = Math.max(3, Math.min(18, b.px * 0.06)) * (front ? 1 : 0.7);
-        c.globalAlpha = (front ? 1 : 0.32) * (reduce ? 1 : 0.55 + 0.45 * Math.sin(time * 2.3 + b.ph));
-        c.drawImage(sprites[b.c % sprites.length], b.x - r, b.y - r, r * 2, r * 2);
+    // a fine copper wire, only where it runs over the near side
+    const wire = WIRE.map(at);
+    c.globalCompositeOperation = 'source-over';
+    c.lineWidth = Math.max(0.6, wire[0].px * 0.003);
+    c.strokeStyle = 'rgba(140, 88, 46, 0.4)';
+    c.beginPath();
+    let pen = false;
+    for (const w of wire) {
+      if (w.nz < 0.1) { pen = false; continue; }
+      if (pen) c.lineTo(w.x, w.y);
+      else { c.moveTo(w.x, w.y); pen = true; }
+    }
+    c.stroke();
+    // the lights are added to what is under them, so they glow in the amber instead of sitting on it;
+    // near the edges they fade out rather than float off the stone, and the ones behind it only
+    // shine through, softly and tinted
+    c.globalCompositeOperation = 'lighter';
+    for (const b of BULBS) {
+      const q = at(b), tw = reduce ? 0.85 : flicker(time, b.ph), r = Math.max(1.6, Math.min(10, q.px * 0.028));
+      if (q.nz > 0) {
+        const f = smooth(q.nz / 0.5) * tw;
+        c.globalAlpha = 0.3 * f;
+        c.drawImage(halo, q.x - r * 3.4, q.y - r * 3.4, r * 6.8, r * 6.8);
+        c.globalAlpha = 0.9 * f;
+        c.drawImage(sprites[b.c % sprites.length], q.x - r, q.y - r, r * 2, r * 2);
+      } else {
+        c.globalAlpha = 0.34 * smooth(-q.nz / 0.5) * tw;
+        c.drawImage(halo, q.x - r * 2.8, q.y - r * 2.8, r * 5.6, r * 5.6);
       }
     }
     c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
   }
 
   return { set, view };

@@ -1543,8 +1543,8 @@ function decoGroup(live) {
   return liveGroup(live, 'Yılbaşı süsleri: ışıklar ve Noel Baba',
     'Taşa dolanan ışıklar ve arada tepeden geçen Noel Baba. Bıraktığı hediyeye tıklayan indirim kodunu görür, kopyalayıp sana yazabilir. Her ziyaretçi hediyeyi bir kez açar.'
       + (live ? ' Bugün sitede “' + live.name + '” teması açık: buradaki ayarlar o temaya kaydedilir.' : ''),
-    fToggle(l + 'on', 'Taşa ışıklar dolansın', 'Taşla birlikte döner; arkada kalan ampuller taşın içinden hafifçe parlar.'),
-    fSelect(l + 'look', 'Işıkların rengi', [{ value: 'multi', label: 'Renkli' }, { value: 'warm', label: 'Sıcak beyaz' }, { value: 'gold', label: 'Altın' }]),
+    fToggle(l + 'on', 'Taşa ışıklar dolansın', 'İnce bir tele dizili küçük ışıklar; taşla birlikte döner, kehribarın içinde parlar. Arkada kalanlar taşın içinden yumuşakça görünür.'),
+    fSelect(l + 'look', 'Işıkların rengi', [{ value: 'warm', label: 'Sıcak beyaz (en doğal)' }, { value: 'gold', label: 'Altın' }, { value: 'multi', label: 'Renkli (yumuşak tonlar)' }]),
     fToggle(s + 'on', 'Noel Baba geçsin, hediye bıraksın', 'Geyikleriyle ekranın üstünden geçer; hediye karın üstüne düşer.'),
     fRange(s + 'every', 'Kaç saniyede bir geçsin', { min: 20, max: 600, step: 10, fmt: (v) => v + ' sn', info: 'İlk geçişi, siteye girdikten yaklaşık 10 saniye sonra.' }),
     fText(s + 'code', 'İndirim kodu'),

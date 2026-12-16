@@ -27,7 +27,7 @@ function paint(px, w, h, k) {
 export function createSanta({ preview = false, reduce = false, ground = () => 0 } = {}) {
   let opt = { on: false, every: 70, code: '' }, say = (v) => (v && v.tr) || '';
   let cv = null, ctx = null, W = 0, H = 0, dpr = 1, k = 2, unit = 2, team = null;
-  let raf = 0, last = 0, wait = 10, fly = null, gift = null, pop = null, dir = 1;
+  let raf = 0, last = 0, wait = 10, fly = null, gift = null, pop = null, dir = 1, dust = null;
 
   function mount() {
     cv = el('canvas', 'santa');
@@ -48,6 +48,15 @@ export function createSanta({ preview = false, reduce = false, ground = () => 0 
     k = Math.max(1, Math.round((W < 700 ? 1.5 : 2) * dpr));
     unit = k / dpr;
     team = TEAM.map((f) => paint(f, SW, SH, k));
+    // a speck of golden dust
+    dust = document.createElement('canvas');
+    dust.width = dust.height = 16;
+    const g = dust.getContext('2d'), gr = g.createRadialGradient(8, 8, 0, 8, 8, 8);
+    gr.addColorStop(0, '#fff6d8');
+    gr.addColorStop(0.35, '#ffd27a88');
+    gr.addColorStop(1, '#ffd27a00');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 16, 16);
   }
 
   // text() turns the panel's two-language texts into the visitor's language
@@ -73,10 +82,21 @@ export function createSanta({ preview = false, reduce = false, ground = () => 0 
     raf = requestAnimationFrame(frame);
   }
 
+  // somewhere to the left or the right of the stone, never in the middle where it pulls the eye
+  function spot() {
+    const narrow = W < 700, left = Math.random() < 0.5;
+    const [lo, hi] = narrow ? (left ? [0.06, 0.22] : [0.78, 0.94]) : left ? [0.14, 0.31] : [0.69, 0.86];
+    return W * (lo + Math.random() * (hi - lo));
+  }
+
   function start(always) {
     const w = SW * unit;
     const give = !gift && (always || preview || !sess.get('ay-gift'));
-    fly = { dir, x: dir > 0 ? -w / 2 : W + w / 2, y: Math.max(100, Math.min(190, H * 0.18)), t: 0, speed: Math.max(130, W / 7), drop: give ? W * (0.3 + Math.random() * 0.4) : null };
+    fly = {
+      dir, x: dir > 0 ? -w / 2 : W + w / 2, y0: Math.max(110, Math.min(200, H * 0.2)), py: null, t: 0, sparks: [], spark: 0,
+      speed: Math.max(60, Math.min(110, W / 15)), rise: 22 + Math.random() * 30, swoop: 8 + Math.random() * 10, ph: Math.random() * 6.3,
+      drop: give ? spot() : null,
+    };
     dir = -dir;
     cv.hidden = false;
   }
@@ -95,19 +115,46 @@ export function createSanta({ preview = false, reduce = false, ground = () => 0 
   function step(dt) {
     const f = fly, w = SW * unit;
     f.t += dt;
-    f.x += f.dir * f.speed * dt;
-    const y = f.y + Math.sin(f.t * 2.6) * 7;
+    // a little faster and slower in turns, rising over the middle and gliding down, with slow swoops
+    const sp = f.speed * (0.85 + 0.15 * Math.sin(f.t * 0.8 + f.ph));
+    f.x += f.dir * sp * dt;
+    const u = Math.max(0, Math.min(1, (f.dir > 0 ? f.x + w / 2 : W + w / 2 - f.x) / (W + w)));
+    const y = f.y0 - f.rise * Math.sin(Math.PI * u) + Math.sin(f.t * 1.3 + f.ph) * f.swoop + Math.sin(f.t * 4.6) * 1.5;
+    const tilt = f.py == null ? 0 : Math.max(-0.16, Math.min(0.16, Math.atan2(y - f.py, sp * dt) * 0.8));
+    f.py = y;
     const c = ctx;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, cv.width, cv.height);
+    // golden dust from the back of the sleigh
+    const back = f.x + f.dir * (6 - SW / 2) * unit, low = y + 14 * unit;
+    if ((f.spark += dt) > 0.05) {
+      f.spark = 0;
+      f.sparks.push({ x: back, y: low, vx: -f.dir * (10 + Math.random() * 20), vy: 6 + Math.random() * 14, t: 0, life: 0.8 + Math.random() * 0.7, r: 1.5 + Math.random() * 2.5 });
+    }
+    c.globalCompositeOperation = 'lighter';
+    for (const p of f.sparks) {
+      p.t += dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      const a = Math.max(0, 1 - p.t / p.life);
+      c.globalAlpha = a * 0.8;
+      const r = p.r * dpr * (0.6 + a * 0.4);
+      c.drawImage(dust, p.x * dpr - r * 2, p.y * dpr - r * 2, r * 4, r * 4);
+    }
+    f.sparks = f.sparks.filter((p) => p.t < p.life);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+    // the team, tipped a little with its climb
     c.translate(Math.round(f.x * dpr), Math.round(y * dpr));
+    c.rotate(f.dir > 0 ? tilt : -tilt);
     if (f.dir < 0) c.scale(-1, 1);
-    c.drawImage(team[Math.floor(f.t / 0.14) % 2], Math.round((-SW * k) / 2), Math.round((-SH * k) / 2));
-    // the present falls from the sleigh, at the back of the team
+    c.imageSmoothingEnabled = Math.abs(tilt) > 0.01;
+    c.drawImage(team[Math.floor(f.t / 0.17) % 2], Math.round((-SW * k) / 2), Math.round((-SH * k) / 2));
+    // the present falls from the sleigh
     const sleigh = f.x + f.dir * (24 - SW / 2) * unit;
     if (f.drop != null && (f.dir > 0 ? sleigh >= f.drop : sleigh <= f.drop)) {
       f.drop = null;
-      dropGift({ x: sleigh - GW, y: y + 6 * unit, vx: f.dir * f.speed * 0.35 });
+      dropGift({ x: sleigh - GW, y: y + 6 * unit, vx: f.dir * sp * 0.2 });
     }
     if (f.dir > 0 ? f.x - w / 2 > W : f.x + w / 2 < 0) { fly = null; cv.hidden = true; }
   }
