@@ -1,151 +1,221 @@
-// The little pixel shoveler of the snow mode, drawn like an old Game Boy sprite. Every frame is
-// 26×26 pixels facing right and is put together from parts, so the head and the clothes can be
-// redrawn on their own. Letters are palette keys, '.' is empty.
-export const FW = 26, FH = 26;
-// the column he stands on, and where the shovel sits in the walking and lifting frames
-export const AX = 10;
+// The shoveler of the snow mode: a little pixel Ali in the spirit of Stardew Valley and Pokémon
+// sprites. Long curly hair with red ends, round glasses, a short beard, a plaid jacket over a
+// black hoodie, jeans, and a black guitar on his back. The frames are drawn here from simple
+// shapes, then outlined and lit from the front, so they are easy to change.
+export const FW = 48, FH = 46;
+export const AX = 21; // the column he stands on
 
-const GUITAR = [0, 0, [
-  '...KKK..',
-  '..KgggK.',
-  '...KgK..',
-  '...KgK..',
-  '...KgK..',
-  '...KgK..',
-  '...KgK..',
-  '...KgK..',
-  '...KgK..',
-  '...KgK..',
-  '...KgK..',
-  '...KgK..',
-  '..KKgKK.',
-  '.KGGgGGK',
-  'KGGGGGGK',
-  'KGGGGGGK',
-  '.KGGGGK.',
-  'KGGGGGGK',
-  'KGGGGGGK',
-  'KGGGGGGK',
-  '.KKKKKK.',
-]];
-
-const HEAD = [6, 1, [
-  '..KKKKK...',
-  '.KHHHHHK..',
-  'KHHHHHHHK.',
-  'KHHHHHHHK.',
-  'KHHHHSSSK.',
-  'KHHsSSESK.',
-  'KHHsSSSSSK',
-  'KHHSSSSSK.',
-  '.KHSSSSK..',
-  '..KKKKK...',
-]];
-
-const TORSO = [7, 11, [
-  '.KRRRRK.',
-  'KRRRRRRK',
-  'KRCCCCCK',
-  'KRCCcCCK',
-  'KrCCCccK',
-  'KCCCCCCK',
-  'KcCCCCCK',
-  'KccccccK',
-  'KKKKKKKK',
-]];
-
-// legs apart and legs together, for the two walking frames
-const LEGS_A = [5, 20, [
-  '..KPPPPPPK....',
-  '.KPPK..KPPK...',
-  '.KPK....KPPK..',
-  'KPK......KPK..',
-  'KBBK.....KBBK.',
-  'KBBBK....KBBBK',
-]];
-const LEGS_B = [7, 20, [
-  'KPPPPPPK',
-  '.KPPPPK.',
-  '.KPPPPK.',
-  '.KPPKPK.',
-  '.KBBBBBK',
-  '.KBBBBBBK',
-]];
-
-// both hands on the handle, the blade at the front
-const SHOVEL = [
-  'KK.........',
-  'W..........',
-  'S..........',
-  '.W.........',
-  'CS.........',
-  '..W........',
-  '..W........',
-  '...W.......',
-  '...W.......',
-  '....W......',
-  '....KMK....',
-  '....KMK....',
-  '....KMKKKK.',
-  '....KMMMMMK',
-  '....KKKKKKK',
-];
-
-// lifting: the back hand at the hip, the blade up in front with the snow on it
-const LIFT = [
-  '.....KMK....',
-  '.....KMK....',
-  '....WKMKKKK.',
-  '...W.KMMMMMK',
-  '.CS..KKKKKKK',
-  '.W..........',
-  'S...........',
-];
-
-// the snow riding on the blade, one row more for each level
-export const LOAD = {
-  push: [[[21, 23], [22, 23], [23, 23], [24, 23]], [[22, 22], [23, 22], [24, 22]], [[23, 21], [24, 21]]],
-  lift: [[[21, 12], [22, 12], [23, 12], [24, 12]], [[22, 11], [23, 11], [24, 11]], [[23, 10], [24, 10]]],
+// colours of each material: shadow, base, light
+const T = {
+  hair: ['#2a1c16', '#3d2a20', '#5a4130'],
+  tips: ['#5f1f2c', '#8e2e40', '#b44a5c'],
+  skin: ['#dc9e80', '#f3c6a3', '#ffdcc0'],
+  beard: ['#6b432d', '#8a5b3d', '#a8774f'],
+  hood: ['#151318', '#211e26', '#332f3a'],
+  plaid: ['#bcab8d', '#e2d4b6', '#f3e9d3'],
+  check: ['#3c3842', '#4f4a57', '#625d6b'],
+  tan: ['#93744a', '#b48f59', '#cda873'],
+  jeans: ['#2b4270', '#3c5a91', '#5576ac'],
+  shoe: ['#141216', '#26222b', '#433e49'],
+  wood: ['#7a522e', '#a6723e', '#c8945f'],
+  metal: ['#76818e', '#aeb9c6', '#e2e9ef'],
+  gbody: ['#141419', '#26262e', '#50505e'],
+  gneck: ['#261c17', '#3a2a22', '#574134'],
+  gold: ['#9c8546', '#cdb46a', '#efe0a5'],
 };
-// where the snow leaves the blade when he throws it
-export const TOSS = [23, 10];
 
-function compose(parts) {
-  const g = Array.from({ length: FH }, () => Array(FW).fill('.'));
-  for (const [x0, y0, rows] of parts) {
-    rows.forEach((row, y) => {
-      for (let x = 0; x < row.length; x++) if (row[x] !== '.' && g[y0 + y] && x0 + x < FW) g[y0 + y][x0 + x] = row[x];
-    });
+const N = FW * FH;
+const darker = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k)).toString(16).padStart(2, '0')).join('');
+
+// shapes, as tests on a pixel's centre
+const disc = (cx, cy, r) => (x, y) => (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
+const oval = (cx, cy, rx, ry) => (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
+function seg(x0, y0, x1, y1, r) {
+  const dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy || 1;
+  return (x, y) => {
+    const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / L));
+    return (x - x0 - t * dx) ** 2 + (y - y0 - t * dy) ** 2 <= r * r;
+  };
+}
+const any = (...fs) => (x, y) => fs.some((f) => f(x, y));
+const all = (...fs) => (x, y) => fs.every((f) => f(x, y));
+const not = (f) => (x, y) => !f(x, y);
+
+// one part of him: its outline first (over whatever is behind it), then its pixels, lit from the
+// top front. paint() can give a pixel its own colour (a pattern, a beard).
+function put(g, test, tones, { line = true, paint = null, dim = 0, rim = '' } = {}) {
+  const m = new Uint8Array(N);
+  let sx = 0, sy = 0, n = 0, x0 = FW, x1 = 0, y0 = FH, y1 = 0;
+  for (let y = 0; y < FH; y++) {
+    for (let x = 0; x < FW; x++) {
+      if (!test(x + 0.5, y + 0.5)) continue;
+      m[y * FW + x] = 1;
+      sx += x; sy += y; n++;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
   }
-  return g.map((r) => r.join(''));
+  if (!n) return;
+  const cx = sx / n, cy = sy / n, rx = Math.max(1.5, (x1 - x0) / 2), ry = Math.max(1.5, (y1 - y0) / 2);
+  if (line) {
+    const o = darker(tones[0], 0.45);
+    for (let i = 0; i < N; i++) {
+      if (!m[i]) continue;
+      const x = i % FW, y = (i / FW) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const u = x + dx, v = y + dy;
+        if (u >= 0 && u < FW && v >= 0 && v < FH && !m[v * FW + u]) g[v * FW + u] = o;
+      }
+    }
+  }
+  for (let i = 0; i < N; i++) {
+    if (!m[i]) continue;
+    const x = i % FW, y = (i / FW) | 0;
+    const v = ((x - cx) / rx) * 0.55 - ((y - cy) / ry) * 0.85;
+    const k = Math.max(0, (v > 0.42 ? 2 : v < -0.32 ? 0 : 1) - dim);
+    g[i] = (paint && paint(x, y, k)) || tones[k];
+    // a light edge, like the binding of a guitar
+    if (rim && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !m[(y + dy) * FW + x + dx])) g[i] = rim;
+  }
 }
 
-export const FRAMES = {
-  pushA: compose([GUITAR, LEGS_A, TORSO, HEAD, [15, 11, SHOVEL]]),
-  pushB: compose([GUITAR, LEGS_B, TORSO, HEAD, [15, 11, SHOVEL]]),
-  lift: compose([GUITAR, LEGS_B, TORSO, HEAD, [14, 10, LIFT]]),
+// curly hair: every curl gets a little light on top and a shadow underneath
+function curly(g, spots, hy) {
+  const tone = new Map();
+  for (const tones of [T.hair, T.tips]) tones.forEach((c, k) => tone.set(c, [tones, k]));
+  for (const [cx, cy] of spots) {
+    for (let y = Math.floor(cy - 3); y <= cy + 3; y++) {
+      for (let x = Math.floor(cx - 3); x <= cx + 3; x++) {
+        if (x < 0 || x >= FW || y < 0 || y >= FH) continue;
+        const t = tone.get(g[y * FW + x]);
+        if (!t) continue;
+        const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy), a = Math.atan2(y + 0.5 - cy, x + 0.5 - cx);
+        if (d < 1.1 || d > 2.1) continue;
+        const [tones, k] = t, tips = y > hy + 9.6;
+        if (a > -2.7 && a < -0.7) g[y * FW + x] = (tips ? T.tips : tones)[Math.min(2, k + 1)];
+        else if (a > 0.6 && a < 2.3) g[y * FW + x] = (tips ? T.tips : tones)[Math.max(0, k - 1)];
+      }
+    }
+  }
+}
+
+// the plaid of the jacket
+const plaid = (x, y, k) => {
+  const v = x % 6 === 1, h = y % 6 === 3;
+  if (v && h) return T.check[Math.max(0, k - 1)];
+  if (v || h) return T.check[k];
+  if (x % 6 === 4 || y % 6 === 0) return T.tan[k];
+  return null;
 };
 
-// K outline, E eye, H hair, S/s skin, C/c jacket, R/r scarf, P trousers, B boots, W handle,
-// M/m blade, G/g guitar, N snow
-const G0 = '#0f380f', G1 = '#306230', G2 = '#8bac0f', G3 = '#9bbc0f';
-export const PALETTES = {
-  color: {
-    K: '#241a14', E: '#241a14', H: '#4a3426', S: '#f2c6a0', s: '#cf9670', C: '#c94a3b', c: '#8f2f27',
-    R: '#f2ebdd', r: '#c9bfae', P: '#46669a', B: '#6a4630', W: '#c08a52', M: '#cbd5de', m: '#8a97a4',
-    G: '#c46a2b', g: '#e2bb80', N: '#f4f7fb',
-  },
-  gb: {
-    K: G0, E: G0, H: G1, S: G3, s: G2, C: G1, c: G0, R: G3, r: G2, P: G2, B: G1,
-    W: G2, M: G3, m: G2, G: G2, g: G3, N: '#f4f7fb',
-  },
-};
+// where the blade is: its joint with the handle and how far it is tipped up
+function blade(lift) {
+  const [jx, jy] = lift ? [38.4, 25.6] : [40.5, 38.2];
+  const a = lift ? (-25 * Math.PI) / 180 : 0, c = Math.cos(a), s = Math.sin(a);
+  return (vx, vy) => [jx + vx * c - vy * s, jy + vx * s + vy * c];
+}
 
-// four shades of the site's accent colour, used like the Game Boy greens
-export function sitePalette(accent) {
+function build(pose) {
+  const g = new Array(N).fill(null);
+  const lift = pose === 'lift', b = pose === 'pushA' ? 0 : -1; // the body rises a pixel as the legs pass
+  const hx = 22.5, hy = 13.5 + b; // the middle of his head
+  const px = (x, y, c) => { x = Math.floor(x); y = Math.floor(y); if (x >= 0 && x < FW && y >= 0 && y < FH) g[y * FW + x] = c; };
+
+  // the guitar on his back
+  put(g, oval(11.5, 31 + b, 4.6, 6.4), T.gbody, { rim: '#7f7f8c' });
+  put(g, seg(13, 25 + b, 6.8, 5 + b, 1.0), T.gneck);
+  put(g, seg(6.8, 5 + b, 5.9, 1.4 + b, 1.5), T.gbody);
+  px(4.5, 2.5 + b, '#b9b9c3');
+  px(4.5, 4.5 + b, '#b9b9c3');
+
+  // his hands: one at the top of the handle (or on the grip when lifting), one lower down
+  const far = lift ? [25.4, 32.3 + b] : [30.2, 25.6 + b];
+  const near = lift ? [32, 28.9 + b] : [33.6, 30.1 + b];
+  put(g, seg(19, 23 + b, far[0] - 1.2, far[1] - 0.5, 2.2), T.plaid, { paint: plaid, dim: 1 });
+
+  // legs and shoes, the back one a little darker
+  const feet = pose === 'pushA' ? [15.5, 27.5] : [19.5, 24];
+  feet.forEach((ax, i) => {
+    put(g, seg(i ? 23 : 19.5, 33 + b, ax, 41.5, 2.6), T.jeans, { dim: i ? 0 : 1 });
+    put(g, all(seg(ax - 1.2, 43.6, ax + 3, 43.6, 2.1), (x, y) => y < 46), T.shoe, { paint: (x, y) => (y === 45 ? '#5c5662' : null) });
+  });
+
+  // the body: the black hoodie at the front, the open plaid jacket over it
+  put(g, all(oval(21.5, 27 + b, 8.2, 7.8), (x, y) => y < 34.6 + b), T.plaid, { paint: (x, y, k) => (x >= 27 ? T.hood[k] : plaid(x, y, k)) });
+
+  // hair: a big curly mass, long down his back, with red ends
+  const spots = [];
+  for (let a = -1.25; a >= -4.3; a -= 0.38) spots.push([hx - 1 + Math.cos(a) * 8.2, hy - 1 + Math.sin(a) * 8.2]);
+  for (let a = 1.6; a <= 3.4; a += 0.45) spots.push([hx - 3.6 + Math.cos(a) * 5.4, hy + 6 + Math.sin(a) * 6.4]);
+  const curls = spots.map(([x, y]) => disc(x, y, 1.9));
+  for (let y = hy - 6; y <= hy + 10; y += 3.2) for (let x = hx - 8.5 + ((y - hy) % 6.4 ? 1.7 : 0); x <= hx + 1; x += 3.4) spots.push([x, y]);
+  const hairPaint = (x, y, k) => (y > hy + 9.6 || (y > hy + 8.4 && (x + y) % 2) ? T.tips[k] : null);
+  const face = any(
+    all(disc(hx, hy, 7.2), (x, y) => x >= hx + 0.3 && y >= hy - 4.8),
+    oval(hx + 3.6, hy + 5.4, 4.1, 2.7),
+    disc(hx + 7.7, hy + 1.2, 1.3),
+  );
+  put(g, all(any(disc(hx - 1, hy - 1, 8.2), oval(hx - 3.6, hy + 6, 5.6, 6.6), ...curls), not(face)), T.hair, { paint: hairPaint });
+  curly(g, spots, hy);
+
+  // face, with the beard on the jaw
+  put(g, face, T.skin, {
+    paint: (x, y, k) => {
+      if (y >= hy + 3.2 || (x < hx + 2.6 && y >= hy + 0.8)) return T.beard[k];
+      if (x === Math.floor(hx + 3.6) && y === Math.floor(hy + 2.2)) return '#eda48f';
+      return null;
+    },
+  });
+  // the curls over his forehead
+  const fringe = [[hx + 1.8, hy - 6.6, 2.3], [hx + 4.4, hy - 6.0, 2.1], [hx + 6.4, hy - 4.9, 1.4]];
+  put(g, any(...fringe.map(([x, y, r]) => disc(x, y, r))), T.hair, { paint: hairPaint, line: false });
+  curly(g, fringe, hy);
+
+  // eye, round glasses, nose, moustache
+  px(hx + 4.6, hy - 0.6, '#24160f');
+  px(hx + 4.6, hy + 0.4, '#24160f');
+  for (let y = 0; y < FH; y++) {
+    for (let x = 0; x < FW; x++) {
+      const d = Math.hypot(x + 0.5 - (hx + 5), y + 0.5 - (hy + 0.1));
+      if (Math.abs(d - 2.4) < 0.55) g[y * FW + x] = y + 0.5 < hy + 0.1 ? T.gold[2] : T.gold[1];
+    }
+  }
+  px(hx + 5.6, hy - 1.1, '#ffffff');
+  for (const dx of [1, 2]) px(hx + dx, hy - 0.2, T.gold[0]);
+  px(hx + 7.4, hy + 2.4, T.skin[0]);
+  for (const dx of [5.4, 6.4]) px(hx + dx, hy + 3.4, T.beard[0]);
+  px(hx + 6.6, hy + 4.4, '#7a3f35');
+
+  // the shovel: handle, a black grip at the top and the blade
+  const grip = lift ? far : [28.6, 23.7 + b];
+  const P = blade(lift);
+  const joint = P(0, 0);
+  put(g, seg(grip[0], grip[1], joint[0], joint[1], 0.95), T.wood);
+  put(g, seg(grip[0] - 0.9, grip[1] - 0.6, grip[0] + 0.9, grip[1] + 0.6, 1.05), T.shoe);
+  put(g, any(seg(...P(0, 0), ...P(1, 6.6), 1.0), seg(...P(0.6, 6.6), ...P(6.9, 6.6), 1.0)), T.metal);
+
+  // the hands go over the handle; the near arm over everything
+  put(g, disc(far[0], far[1], 1.7), T.skin);
+  put(g, seg(24.6, 23 + b, near[0] - 1.6, near[1] - 0.9, 2.3), T.plaid, { paint: plaid });
+  put(g, disc(near[0], near[1], 1.8), T.skin);
+  return g;
+}
+
+export const FRAMES = { pushA: build('pushA'), pushB: build('pushB'), lift: build('lift') };
+// the middle of the blade's floor, where the snow he scoops sits, and how much it is tipped
+export const BLADE = { push: [...blade(false)(3.75, 5.6), 0], lift: [...blade(true)(3.75, 5.6), -25] };
+
+// the Game Boy greens, or four shades of the site's colour, picked by how light a colour is
+export function lookColor(hex, look, accent) {
+  if (!hex || (look !== 'gb' && look !== 'site')) return hex;
+  const n = parseInt(hex.slice(1), 16);
+  const l = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  const ramp = look === 'gb' ? ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'] : siteRamp(accent);
+  return ramp[l < 0.2 ? 0 : l < 0.42 ? 1 : l < 0.68 ? 2 : 3];
+}
+
+function siteRamp(accent) {
   const hex = /^#[0-9a-f]{6}$/i.test(accent || '') ? accent : '#e9a14b';
   const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const mix = (to, k) => '#' + rgb.map((v, i) => Math.round(v + (to[i] - v) * k).toString(16).padStart(2, '0')).join('');
-  const t0 = mix([0, 0, 0], 0.72), t1 = mix([0, 0, 0], 0.42), t2 = hex, t3 = mix([255, 255, 255], 0.55);
-  return { K: t0, E: t0, H: t1, S: t3, s: t2, C: t1, c: t0, R: t3, r: t2, P: t2, B: t1, W: t2, M: t3, m: t2, G: t2, g: t3, N: '#f4f7fb' };
+  return [mix([0, 0, 0], 0.72), mix([0, 0, 0], 0.42), hex, mix([255, 255, 255], 0.55)];
 }
