@@ -223,8 +223,7 @@ function siteRamp(accent) {
   return [mix([0, 0, 0], 0.72), mix([0, 0, 0], 0.42), hex, mix([255, 255, 255], 0.55)];
 }
 
-/* ---- Santa's sleigh and reindeer, flying right, and the present he drops ---- */
-export const SW = 112, SH = 44;
+/* ---- Santa's sleigh and reindeer (drawn apart, so each can move on its own), facing right, and the present he drops ---- */
 const X = {
   red: ['#8e1b22', '#c42f35', '#e55a52'],
   fur: ['#c9c4bc', '#eeeae4', '#ffffff'],
@@ -237,58 +236,66 @@ const X = {
   green: ['#1d5a35', '#2f8150', '#4fae72'],
 };
 
-function team(legsOut) {
-  const g = new Array(SW * SH).fill(null);
-  const P = (test, tones, o) => putIn(g, SW, SH, test, tones, o);
-  const line = (x0, y0, x1, y1, c) => {
-    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2);
-    for (let i = 0; i <= n; i++) { const x = Math.floor(x0 + ((x1 - x0) * i) / n), y = Math.floor(y0 + ((y1 - y0) * i) / n); if (x >= 0 && x < SW && y >= 0 && y < SH) g[y * SW + x] = c; }
-  };
-  // the reindeer, the far legs darker; b lifts them a pixel between strides
-  const b = legsOut ? 0 : -1;
-  for (const cx of [64, 92]) {
-    const y = 24 + b;
-    const legs = legsOut
-      ? [[cx + 4, y + 3, cx + 9, y + 9], [cx - 6, y + 3, cx - 11, y + 8]]
-      : [[cx + 4, y + 3, cx + 2, y + 9], [cx - 6, y + 3, cx - 3, y + 9]];
-    for (const [x0, y0, x1, y1] of legs) P(seg(x0 - 1.5, y0, x1 - 1.5, y1, 1.1), X.deer, { dim: 1 });
-    P(any(oval(cx, y, 8.5, 4.6), seg(cx + 5, y - 2, cx + 8.5, y - 9, 2.2), oval(cx + 10.5, y - 11, 3.7, 2.6)), X.deer, {
-      paint: (x, yy, k) => (yy > y + 1.5 && Math.abs(x - cx) < 6 ? X.belly[k] : x > cx + 11.5 && yy > y - 12 ? X.belly[k] : null),
-    });
-    for (const [x0, y0, x1, y1] of legs) P(seg(x0, y0, x1, y1, 1.1), X.deer);
-    for (const [, , x1, y1] of legs) { putIn(g, SW, SH, disc(x1, y1 + 0.6, 1.2), X.boot); putIn(g, SW, SH, disc(x1 - 1.5, y1 + 0.6, 1.1), X.boot); }
-    P(any(seg(cx + 9.5, y - 13, cx + 8, y - 19, 0.7), seg(cx + 8.6, y - 16, cx + 11.6, y - 18.5, 0.7), seg(cx + 8.2, y - 18.4, cx + 5.6, y - 20.5, 0.7)), X.antler, { line: false });
-    px(g, SW, cx + 14, y - 11, '#1b1210');
-    px(g, SW, cx + 11, y - 12, '#1b1210');
-    P(disc(cx - 8.6, y - 2.6, 1.3), X.fur);
-    P(seg(cx - 2, y - 4.4, cx - 2, y + 4.4, 0.95), X.red, { line: false });
-    P(disc(cx - 2, y + 4.6, 1.25), X.gold);
+// a line of pixels
+function line(g, w, h, x0, y0, x1, y1, c) {
+  const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2);
+  for (let i = 0; i <= n; i++) {
+    const x = Math.floor(x0 + ((x1 - x0) * i) / n), y = Math.floor(y0 + ((y1 - y0) * i) / n);
+    if (x >= 0 && x < w && y >= 0 && y < h) g[y * w + x] = c;
   }
-  // the traces from the sleigh to the reindeer
-  line(43, 25, 61, 23 + b, '#2a1a12');
-  line(72, 21 + b, 89, 23 + b, '#2a1a12');
-  // the sleigh: a sack of presents at the back, Santa, the red body and the golden runner
+}
+
+// one reindeer, legs stretched out or gathered in; the far legs darker
+export const DW = 30, DH = 34;
+export const DEER_AT = { mid: [13, 22], strap: [11, 22], chest: [20, 18] };
+function deer(legsOut) {
+  const g = new Array(DW * DH).fill(null);
+  const P = (test, tones, o) => putIn(g, DW, DH, test, tones, o);
+  const cx = 13, y = 22;
+  const legs = legsOut
+    ? [[cx + 4, y + 3, cx + 9, y + 9], [cx - 6, y + 3, cx - 11, y + 8]]
+    : [[cx + 4, y + 3, cx + 2, y + 9], [cx - 6, y + 3, cx - 3, y + 9]];
+  for (const [x0, y0, x1, y1] of legs) P(seg(x0 - 1.5, y0, x1 - 1.5, y1, 1.1), X.deer, { dim: 1 });
+  P(any(oval(cx, y, 8.5, 4.6), seg(cx + 5, y - 2, cx + 8.5, y - 9, 2.2), oval(cx + 10.5, y - 11, 3.7, 2.6)), X.deer, {
+    paint: (x, yy, k) => (yy > y + 1.5 && Math.abs(x - cx) < 6 ? X.belly[k] : x > cx + 11.5 && yy > y - 12 ? X.belly[k] : null),
+  });
+  for (const [x0, y0, x1, y1] of legs) P(seg(x0, y0, x1, y1, 1.1), X.deer);
+  for (const [, , x1, y1] of legs) { P(disc(x1, y1 + 0.6, 1.2), X.boot); P(disc(x1 - 1.5, y1 + 0.6, 1.1), X.boot); }
+  P(any(seg(cx + 9.5, y - 13, cx + 8, y - 19, 0.7), seg(cx + 8.6, y - 16, cx + 11.6, y - 18.5, 0.7), seg(cx + 8.2, y - 18.4, cx + 5.6, y - 20.5, 0.7)), X.antler, { line: false });
+  px(g, DW, cx + 14, y - 11, '#1b1210');
+  px(g, DW, cx + 11, y - 12, '#1b1210');
+  P(disc(cx - 8.6, y - 2.6, 1.3), X.fur);
+  P(seg(cx - 2, y - 4.4, cx - 2, y + 4.4, 0.95), X.red, { line: false });
+  P(disc(cx - 2, y + 4.6, 1.25), X.gold);
+  return g;
+}
+export const DEER = [deer(true), deer(false)];
+
+// the sleigh: a sack of presents at the back, Santa with the reins, the red body, the golden runner
+export const LW = 48, LH = 42;
+export const SLEIGH_AT = { mid: [24, 24], hook: [44, 25], back: [5, 38] };
+export const SLEIGH = (() => {
+  const g = new Array(LW * LH).fill(null);
+  const P = (test, tones, o) => putIn(g, LW, LH, test, tones, o);
   P(any(disc(13, 17, 5.2), seg(13, 12, 14.5, 9.5, 1.2)), X.sack);
   P(oval(17.5, 12.5, 2.2, 2), X.green, { line: false });
   P(oval(9.5, 14, 2, 1.8), X.gold, { line: false });
   P(oval(24, 20, 5.6, 6), X.red, { paint: (x, y, k) => (y > 24.5 ? X.fur[k] : y === 21 ? '#1b1416' : null) });
-  px(g, SW, 26, 21, X.gold[2]);
+  px(g, LW, 26, 21, X.gold[2]);
   P(disc(27.5, 11.5, 4), T.skin);
   P(any(oval(29, 15, 3.7, 3.3), oval(25, 13.5, 1.6, 2.6)), X.fur, { line: false });
-  px(g, SW, 30, 13, X.fur[2]); px(g, SW, 31, 13, X.fur[2]);
-  px(g, SW, 29, 10, '#1b1210');
-  px(g, SW, 31, 11, '#e88b7a');
+  px(g, LW, 30, 13, X.fur[2]); px(g, LW, 31, 13, X.fur[2]);
+  px(g, LW, 29, 10, '#1b1210');
+  px(g, LW, 31, 11, '#e88b7a');
   P(any(seg(23, 8.5, 31.5, 8.5, 1.4), seg(24, 7.5, 21, 4.6, 1.6), seg(22, 7.5, 27, 5, 2)), X.red, { paint: (x, y) => (y >= 8 ? X.fur[1] : null) });
   P(disc(20, 4.5, 1.7), X.fur);
   P(seg(26, 18, 32, 21, 1.6), X.red);
   P(disc(33, 21.5, 1.4), X.boot);
-  line(34, 22, 43, 25, '#2a1a12');
+  line(g, LW, LH, 34, 22, 44, 25, '#2a1a12');
   P(any(all(oval(24, 29, 17.5, 7), (x, y) => y > 24), seg(8, 17, 8, 31, 2.6), all(disc(40.5, 24, 3.8), not(disc(41.8, 23, 1.7)))), X.red, { rim: X.gold[1] });
   P(any(seg(7, 38, 41, 38, 0.9), seg(41, 38, 45.5, 34.5, 0.9), seg(13, 35, 13, 38, 0.8), seg(33, 35, 33, 38, 0.8)), X.gold);
   return g;
-}
-
-export const TEAM = [team(true), team(false)];
+})();
 
 // the present: a red box with a golden ribbon and bow
 export const GW = 16, GH = 16;

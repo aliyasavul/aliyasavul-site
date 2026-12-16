@@ -11,7 +11,8 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const PREVIEW = new URLSearchParams(location.search).has('preview') && window.parent !== window;
 const snow = createSnow({ preview: PREVIEW, reduce });
-const santa = createSanta({ preview: PREVIEW, reduce, ground: (x) => snow.groundAt(x) });
+// Santa's bells ring only when the visitor has the site's sound on
+const santa = createSanta({ preview: PREVIEW, reduce, ground: (x) => snow.groundAt(x), soundOn: () => recPlaying() || audio.on || (wantSound && !hasMusic()) });
 let lights = null; // New Year lights on the 3D stone (not on the video one)
 
 // the announcement's × lasts until the browser is closed, so a returning visitor sees it again

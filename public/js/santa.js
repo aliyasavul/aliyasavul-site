@@ -1,8 +1,12 @@
 // Santa now and then flies over the top of the site with his reindeer and drops a present. The
-// present lands on the snow and holds a discount code. The team is drawn on its own canvas, shown
-// only while it flies; the present is a real button, so it can be clicked or reached by keyboard.
-import { SW, SH, TEAM, GW, GH, GIFT } from './shoveler.js';
+// present lands on the snow beside the stone and holds a discount code. The reindeer and the sleigh
+// are drawn apart and follow one smooth path one after another, each bobbing with its own gallop,
+// so the team moves like something alive rather than a picture sliding by. Sleigh bells ring while
+// he passes, only when the site's sound is on. The team has its own canvas, shown only while it
+// flies; the present is a real button, so it can be clicked or reached with the keyboard.
+import { DW, DH, DEER, DEER_AT, LW, LH, SLEIGH, SLEIGH_AT, GW, GH, GIFT } from './shoveler.js';
 
+const TAU = Math.PI * 2;
 const WORDS = {
   tr: { gift: 'Hediye', copy: 'Kopyala', copied: 'Kopyalandı', write: 'Bana yaz', close: 'Kapat' },
   en: { gift: 'A present', copy: 'Copy', copied: 'Copied', write: 'Get in touch', close: 'Close' },
@@ -13,6 +17,7 @@ const sess = {
   set(k, v) { try { window.sessionStorage.setItem(k, v); } catch (e) { /* private mode */ } },
 };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 // a sprite as a canvas, k screen pixels for each of its pixels
 function paint(px, w, h, k) {
@@ -24,10 +29,98 @@ function paint(px, w, h, k) {
   return c;
 }
 
-export function createSanta({ preview = false, reduce = false, ground = () => 0 } = {}) {
-  let opt = { on: false, every: 70, code: '' }, say = (v) => (v && v.tr) || '';
-  let cv = null, ctx = null, W = 0, H = 0, dpr = 1, k = 2, unit = 2, team = null;
-  let raf = 0, last = 0, wait = 10, fly = null, gift = null, pop = null, dir = 1, dust = null;
+// sleigh bells, made once in an offline audio context: a steady “çın çın çın çın”, then a breath.
+// Browsers let sound start only after a click or a key, so the first one wakes the audio up.
+function createBells() {
+  const AC = window.AudioContext || window.webkitAudioContext, OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  let ctx = null, buf = null, making = null, src = null, gain = null, pan = null;
+  const wake = () => {
+    if (!AC) return;
+    try { if (!ctx) ctx = new AC(); if (ctx.state === 'suspended') ctx.resume().catch(() => {}); } catch (e) { /* no sound */ }
+  };
+  window.addEventListener('pointerdown', wake, { capture: true, passive: true });
+  window.addEventListener('keydown', wake, { capture: true });
+
+  function hit(ac, t0, amp, spread) {
+    const p = ac.createStereoPanner ? ac.createStereoPanner() : null;
+    if (p) { p.pan.value = spread; p.connect(ac.destination); }
+    const out = p || ac.destination, det = 1 + (Math.random() - 0.5) * 0.06;
+    // a few bright partials, a little out of tune with each other, ringing for a moment
+    for (const [f, a, d] of [[2400, 1, 0.24], [3150, 0.65, 0.19], [4320, 0.5, 0.15], [5730, 0.32, 0.11], [7300, 0.18, 0.08]]) {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = f * det;
+      g.gain.setValueAtTime(0, t0);
+      g.gain.linearRampToValueAtTime(amp * a, t0 + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + d * (0.8 + Math.random() * 0.5));
+      o.connect(g).connect(out);
+      o.start(t0);
+      o.stop(t0 + 0.4);
+    }
+    // and the rattle of the little ball inside
+    const n = ac.createBuffer(1, 1400, ac.sampleRate), ch = n.getChannelData(0);
+    for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / 230);
+    const ns = ac.createBufferSource(), hp = ac.createBiquadFilter(), ng = ac.createGain();
+    ns.buffer = n;
+    hp.type = 'highpass';
+    hp.frequency.value = 5200;
+    ng.gain.value = amp * 0.45;
+    ns.connect(hp).connect(ng).connect(out);
+    ns.start(t0);
+  }
+
+  function make() {
+    if (!making) {
+      const off = new OAC(2, Math.ceil(44100 * 1.1), 44100);
+      // çın çın çın çın: four shakes, each a few bells at once, then a short rest before it repeats
+      [0, 0.15, 0.3, 0.45].forEach((t, i) => { for (let b = 0; b < 4; b++) hit(off, t + Math.random() * 0.018, (i ? 0.13 : 0.16), (b - 1.5) * 0.22); });
+      making = off.startRendering().then((r) => { buf = r; });
+    }
+    return making;
+  }
+
+  function stop(fast) {
+    if (!src) return;
+    const s = src, g = gain;
+    src = null;
+    try {
+      const t = ctx.currentTime;
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(g.gain.value, t);
+      g.gain.linearRampToValueAtTime(0, t + (fast ? 0.05 : 1.4));
+      s.stop(t + (fast ? 0.06 : 1.5));
+    } catch (e) { /* already stopped */ }
+  }
+
+  return {
+    async start(volume) {
+      try {
+        if (!ctx || ctx.state !== 'running' || !OAC) return; // no click yet: stay quiet
+        await make();
+        stop(true);
+        src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        gain = ctx.createGain();
+        const t = ctx.currentTime;
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(volume * 0.55, t + 1.8);
+        pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+        src.connect(gain);
+        (pan ? gain.connect(pan) : gain).connect(ctx.destination);
+        src.start();
+      } catch (e) { /* no sound, no harm */ }
+    },
+    // -1 at the left edge of the screen, 1 at the right: the bells follow him
+    pan(v) { try { if (src && pan) pan.pan.setTargetAtTime(clamp(v, -0.85, 0.85), ctx.currentTime, 0.15); } catch (e) { /* ignore */ } },
+    stop,
+  };
+}
+
+export function createSanta({ preview = false, reduce = false, ground = () => 0, soundOn = () => false } = {}) {
+  let opt = { on: false, every: 70, code: '', bells: 50 }, say = (v) => (v && v.tr) || '';
+  let cv = null, ctx = null, W = 0, H = 0, dpr = 1, unit = 2, deer = null, sleigh = null, dust = null;
+  let raf = 0, last = 0, wait = 10, fly = null, gift = null, pop = null, dir = 1;
+  const bells = createBells();
 
   function mount() {
     cv = el('canvas', 'santa');
@@ -45,9 +138,10 @@ export function createSanta({ preview = false, reduce = false, ground = () => 0 
     dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = Math.round(W * dpr);
     cv.height = Math.round(H * dpr);
-    k = Math.max(1, Math.round((W < 700 ? 1.5 : 2) * dpr));
+    const k = Math.max(1, Math.round((W < 700 ? 1.5 : 2) * dpr));
     unit = k / dpr;
-    team = TEAM.map((f) => paint(f, SW, SH, k));
+    deer = DEER.map((f) => paint(f, DW, DH, k));
+    sleigh = paint(SLEIGH, LW, LH, k);
     // a speck of golden dust
     dust = document.createElement('canvas');
     dust.width = dust.height = 16;
@@ -65,7 +159,7 @@ export function createSanta({ preview = false, reduce = false, ground = () => 0 
     if (text) say = text;
     opt.on = !!opt.on && (preview || !reduce);
     if (opt.on) { if (!cv) mount(); kick(); }
-    else { fly = null; if (cv) cv.hidden = true; dropGift(null); }
+    else { fly = null; bells.stop(); if (cv) cv.hidden = true; dropGift(null); }
   }
 
   // the panel's “let Santa fly now”
@@ -84,22 +178,29 @@ export function createSanta({ preview = false, reduce = false, ground = () => 0 
 
   // somewhere to the left or the right of the stone, never in the middle where it pulls the eye
   function spot() {
-    const narrow = W < 700, left = Math.random() < 0.5;
-    const [lo, hi] = narrow ? (left ? [0.06, 0.22] : [0.78, 0.94]) : left ? [0.14, 0.31] : [0.69, 0.86];
+    const left = Math.random() < 0.5;
+    const [lo, hi] = W < 700 ? (left ? [0.06, 0.22] : [0.78, 0.94]) : left ? [0.14, 0.31] : [0.69, 0.86];
     return W * (lo + Math.random() * (hi - lo));
   }
 
   function start(always) {
-    const w = SW * unit;
     const give = !gift && (always || preview || !sess.get('ay-gift'));
     fly = {
-      dir, x: dir > 0 ? -w / 2 : W + w / 2, y0: Math.max(110, Math.min(200, H * 0.2)), py: null, t: 0, sparks: [], spark: 0,
-      speed: Math.max(60, Math.min(110, W / 15)), rise: 22 + Math.random() * 30, swoop: 8 + Math.random() * 10, ph: Math.random() * 6.3,
-      drop: give ? spot() : null,
+      dir, x: dir > 0 ? -DW * unit : W + DW * unit, t: 0, sparks: [], spark: 0, drop: give ? spot() : null,
+      // the path: in a little low, up over the middle, gliding down on the far side, in long slow waves
+      margin: (LW + 2 * DW) * unit, y0: clamp(H * 0.2, 110, 200), rise: 20 + Math.random() * 28,
+      swoop: 7 + Math.random() * 8, wave: 520 + Math.random() * 320, ph: Math.random() * TAU,
+      speed: clamp(W / 15, 60, 110), gait: [Math.random(), Math.random() + 0.5],
     };
     dir = -dir;
     cv.hidden = false;
+    if (opt.bells > 0 && (always || soundOn())) bells.start(opt.bells / 100);
   }
+
+  const pathY = (f, x) => {
+    const u = clamp((x + f.margin) / (W + 2 * f.margin), 0, 1);
+    return f.y0 - f.rise * Math.sin(Math.PI * u) + f.swoop * Math.sin((x / f.wave) * TAU + f.ph);
+  };
 
   function frame(now) {
     raf = 0;
@@ -113,50 +214,74 @@ export function createSanta({ preview = false, reduce = false, ground = () => 0 
   }
 
   function step(dt) {
-    const f = fly, w = SW * unit;
+    const f = fly;
     f.t += dt;
-    // a little faster and slower in turns, rising over the middle and gliding down, with slow swoops
-    const sp = f.speed * (0.85 + 0.15 * Math.sin(f.t * 0.8 + f.ph));
-    f.x += f.dir * sp * dt;
-    const u = Math.max(0, Math.min(1, (f.dir > 0 ? f.x + w / 2 : W + w / 2 - f.x) / (W + w)));
-    const y = f.y0 - f.rise * Math.sin(Math.PI * u) + Math.sin(f.t * 1.3 + f.ph) * f.swoop + Math.sin(f.t * 4.6) * 1.5;
-    const tilt = f.py == null ? 0 : Math.max(-0.16, Math.min(0.16, Math.atan2(y - f.py, sp * dt) * 0.8));
-    f.py = y;
+    f.x += f.dir * f.speed * (0.9 + 0.1 * Math.sin(f.t * 0.7 + f.ph)) * dt;
+    // the lead reindeer, the second one behind it and the sleigh, each on the same path, tipped
+    // with it; the reindeer bob with their own gallops, the sleigh rocks gently
+    const xs = [f.x, f.x - f.dir * 28 * unit, f.x - f.dir * 69 * unit];
+    const parts = xs.map((x, i) => {
+      const isDeer = i < 2, wave = isDeer ? Math.sin(((f.t + f.gait[i]) * TAU) / 0.62) : Math.sin(f.t * 2.1);
+      const slope = (pathY(f, x + 2) - pathY(f, x - 2)) / 4;
+      return {
+        x, y: pathY(f, x) + wave * (isDeer ? 1.4 : 0.9) * unit, a: clamp(Math.atan(slope) * 0.8 + (isDeer ? 0 : wave * 0.015), -0.22, 0.22),
+        img: isDeer ? deer[wave > 0 ? 0 : 1] : sleigh, mid: isDeer ? DEER_AT.mid : SLEIGH_AT.mid,
+      };
+    });
+    const [lead, second, sled] = parts;
+    // a point of a part's picture, on the screen
+    const at = (p, [ax, ay]) => {
+      const lx = (ax - p.mid[0]) * unit * f.dir, ly = (ay - p.mid[1]) * unit, c = Math.cos(p.a), s = Math.sin(p.a);
+      return [p.x + lx * c - ly * s, p.y + lx * s + ly * c];
+    };
     const c = ctx;
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.clearRect(0, 0, cv.width, cv.height);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, W, H);
     // golden dust from the back of the sleigh
-    const back = f.x + f.dir * (6 - SW / 2) * unit, low = y + 14 * unit;
     if ((f.spark += dt) > 0.05) {
       f.spark = 0;
-      f.sparks.push({ x: back, y: low, vx: -f.dir * (10 + Math.random() * 20), vy: 6 + Math.random() * 14, t: 0, life: 0.8 + Math.random() * 0.7, r: 1.5 + Math.random() * 2.5 });
+      const [bx, by] = at(sled, SLEIGH_AT.back);
+      f.sparks.push({ x: bx, y: by, vx: -f.dir * (10 + Math.random() * 20), vy: 6 + Math.random() * 14, t: 0, life: 0.9 + Math.random() * 0.8, r: 1.5 + Math.random() * 2.5 });
     }
     c.globalCompositeOperation = 'lighter';
-    for (const p of f.sparks) {
-      p.t += dt;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      const a = Math.max(0, 1 - p.t / p.life);
+    for (const s of f.sparks) {
+      s.t += dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      const a = Math.max(0, 1 - s.t / s.life), r = s.r * (0.6 + a * 0.4);
       c.globalAlpha = a * 0.8;
-      const r = p.r * dpr * (0.6 + a * 0.4);
-      c.drawImage(dust, p.x * dpr - r * 2, p.y * dpr - r * 2, r * 4, r * 4);
+      c.drawImage(dust, s.x - r * 2, s.y - r * 2, r * 4, r * 4);
     }
-    f.sparks = f.sparks.filter((p) => p.t < p.life);
+    f.sparks = f.sparks.filter((s) => s.t < s.life);
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
-    // the team, tipped a little with its climb
-    c.translate(Math.round(f.x * dpr), Math.round(y * dpr));
-    c.rotate(f.dir > 0 ? tilt : -tilt);
-    if (f.dir < 0) c.scale(-1, 1);
-    c.imageSmoothingEnabled = Math.abs(tilt) > 0.01;
-    c.drawImage(team[Math.floor(f.t / 0.17) % 2], Math.round((-SW * k) / 2), Math.round((-SH * k) / 2));
-    // the present falls from the sleigh
-    const sleigh = f.x + f.dir * (24 - SW / 2) * unit;
-    if (f.drop != null && (f.dir > 0 ? sleigh >= f.drop : sleigh <= f.drop)) {
-      f.drop = null;
-      dropGift({ x: sleigh - GW, y: y + 6 * unit, vx: f.dir * sp * 0.2 });
+    const draw = (p) => {
+      c.save();
+      c.translate(p.x, p.y);
+      c.rotate(p.a);
+      if (f.dir < 0) c.scale(-1, 1);
+      c.drawImage(p.img, -p.mid[0] * unit, -p.mid[1] * unit, p.img.width / dpr, p.img.height / dpr);
+      c.restore();
+    };
+    draw(sled);
+    // the traces between them, hanging a little
+    c.strokeStyle = '#2a1a12';
+    c.lineWidth = Math.max(1, unit * 0.8);
+    for (const [p0, p1] of [[at(sled, SLEIGH_AT.hook), at(second, DEER_AT.strap)], [at(second, DEER_AT.chest), at(lead, DEER_AT.strap)]]) {
+      c.beginPath();
+      c.moveTo(p0[0], p0[1]);
+      c.quadraticCurveTo((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2 + 3 * unit, p1[0], p1[1]);
+      c.stroke();
     }
-    if (f.dir > 0 ? f.x - w / 2 > W : f.x + w / 2 < 0) { fly = null; cv.hidden = true; }
+    draw(second);
+    draw(lead);
+    bells.pan((second.x / W) * 2 - 1);
+    // the present falls from the sleigh
+    if (f.drop != null && (f.dir > 0 ? sled.x >= f.drop : sled.x <= f.drop)) {
+      f.drop = null;
+      dropGift({ x: sled.x - GW, y: sled.y, vx: f.dir * f.speed * 0.2 });
+    }
+    if (f.dir > 0 ? sled.x - (LW / 2) * unit > W : sled.x + (LW / 2) * unit < 0) { fly = null; cv.hidden = true; bells.stop(); }
   }
 
   function dropGift(at) {
@@ -174,7 +299,7 @@ export function createSanta({ preview = false, reduce = false, ground = () => 0 
 
   // it falls, bounces once and then sits on the snow, which rises and gets cleared under it
   function fall(dt) {
-    const g = gift, size = GW * 2, floor = H - ground(g.x + size / 2) - size;
+    const g = gift, s = GW * 2, floor = H - ground(g.x + s / 2) - s;
     if (!g.landed) {
       g.t += dt;
       g.vy += 520 * dt;
@@ -189,7 +314,7 @@ export function createSanta({ preview = false, reduce = false, ground = () => 0 
     } else {
       g.y += (floor - g.y) * Math.min(1, dt * 8);
     }
-    g.x = Math.max(8, Math.min(W - size - 8, g.x));
+    g.x = clamp(g.x, 8, W - s - 8);
     place();
   }
 
