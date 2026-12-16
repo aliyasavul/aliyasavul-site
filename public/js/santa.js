@@ -29,54 +29,74 @@ function paint(px, w, h, k) {
   return c;
 }
 
-// sleigh bells, made once in an offline audio context: a steady “çın çın çın çın”, then a breath.
-// Browsers let sound start only after a click or a key, so the first one wakes the audio up.
+// Sleigh bells, made once in an offline audio context: a cluster of little bells shaken in a steady
+// trot, strong and soft in turn, each shake the rattle of the balls inside and a dozen or more tiny
+// bells ringing at once, a little out of tune with each other; a few stray bells ring in between,
+// so it never quite stops. The end of the take is folded back onto its start, so it loops without
+// a seam.
+function ping(ac, t, f, amp, d, pan) {
+  const p = ac.createStereoPanner();
+  p.pan.value = pan;
+  p.connect(ac.destination);
+  for (const [m, w] of [[1, 1], [2.76, 0.4], [5.4, 0.15]]) {
+    if (f * m > 16000) continue; // nothing too high to hear
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.value = f * m;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(amp * w, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d / Math.sqrt(m));
+    o.connect(g).connect(p);
+    o.start(t);
+    o.stop(t + d + 0.05);
+  }
+}
+function shake(ac, t0, amp) {
+  const len = Math.ceil(ac.sampleRate * 0.18), nb = ac.createBuffer(1, len, ac.sampleRate), ch = nb.getChannelData(0);
+  for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ac.sampleRate * 0.03));
+  const ns = ac.createBufferSource(), bp = ac.createBiquadFilter(), ng = ac.createGain(), np = ac.createStereoPanner();
+  ns.buffer = nb;
+  bp.type = 'bandpass';
+  bp.frequency.value = 4800 + Math.random() * 1600;
+  bp.Q.value = 0.7;
+  ng.gain.value = amp * 0.6;
+  np.pan.value = (Math.random() - 0.5) * 0.4;
+  ns.connect(bp).connect(ng).connect(np).connect(ac.destination);
+  ns.start(t0);
+  const n = 12 + Math.floor(Math.random() * 8);
+  for (let i = 0; i < n; i++) ping(ac, t0 + Math.random() * 0.045, 2200 + Math.random() * 4200, (amp * (0.3 + Math.random() * 0.6)) / Math.sqrt(n), 0.07 + Math.random() * 0.25, (Math.random() - 0.5) * 0.8);
+}
+export function renderBells() {
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const rate = 44100, loop = 4.8, tail = 0.5, off = new OAC(2, Math.ceil(rate * (loop + tail)), rate);
+  const beat = [1, 0.5, 0.78, 0.5];
+  for (let i = 0; i < 24; i++) shake(off, 0.01 + i * 0.2 + (Math.random() - 0.5) * 0.018, 0.5 * beat[i % 4] * (0.85 + Math.random() * 0.3));
+  for (let t = 0; t < loop; t += 0.05) if (Math.random() < 0.35) ping(off, t, 2400 + Math.random() * 3800, 0.03 + Math.random() * 0.04, 0.1 + Math.random() * 0.2, (Math.random() - 0.5) * 0.9);
+  return off.startRendering().then((r) => {
+    const n = Math.round(rate * loop), out = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: rate });
+    let peak = 0;
+    for (let c = 0; c < 2; c++) {
+      const src = r.getChannelData(c), dst = out.getChannelData(c);
+      for (let i = 0; i < n; i++) dst[i] = src[i] + (i + n < src.length ? src[i + n] : 0);
+      for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(dst[i]));
+    }
+    for (let c = 0; c < 2; c++) { const d = out.getChannelData(c); for (let i = 0; i < n; i++) d[i] *= 0.85 / (peak || 1); }
+    return out;
+  });
+}
+
+// the bells while Santa passes; browsers let sound start only after a click or a key, so the first
+// one wakes the audio up
 function createBells() {
-  const AC = window.AudioContext || window.webkitAudioContext, OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const AC = window.AudioContext || window.webkitAudioContext;
   let ctx = null, buf = null, making = null, src = null, gain = null, pan = null;
   const wake = () => {
     if (!AC) return;
     try { if (!ctx) ctx = new AC(); if (ctx.state === 'suspended') ctx.resume().catch(() => {}); } catch (e) { /* no sound */ }
+    // make the bells now, so they are ready when he comes
+    if (!making && (window.OfflineAudioContext || window.webkitOfflineAudioContext)) making = renderBells().then((b) => { buf = b; }).catch(() => {});
   };
   window.addEventListener('pointerdown', wake, { capture: true, passive: true });
   window.addEventListener('keydown', wake, { capture: true });
-
-  function hit(ac, t0, amp, spread) {
-    const p = ac.createStereoPanner ? ac.createStereoPanner() : null;
-    if (p) { p.pan.value = spread; p.connect(ac.destination); }
-    const out = p || ac.destination, det = 1 + (Math.random() - 0.5) * 0.06;
-    // a few bright partials, a little out of tune with each other, ringing for a moment
-    for (const [f, a, d] of [[2400, 1, 0.24], [3150, 0.65, 0.19], [4320, 0.5, 0.15], [5730, 0.32, 0.11], [7300, 0.18, 0.08]]) {
-      const o = ac.createOscillator(), g = ac.createGain();
-      o.frequency.value = f * det;
-      g.gain.setValueAtTime(0, t0);
-      g.gain.linearRampToValueAtTime(amp * a, t0 + 0.003);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + d * (0.8 + Math.random() * 0.5));
-      o.connect(g).connect(out);
-      o.start(t0);
-      o.stop(t0 + 0.4);
-    }
-    // and the rattle of the little ball inside
-    const n = ac.createBuffer(1, 1400, ac.sampleRate), ch = n.getChannelData(0);
-    for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / 230);
-    const ns = ac.createBufferSource(), hp = ac.createBiquadFilter(), ng = ac.createGain();
-    ns.buffer = n;
-    hp.type = 'highpass';
-    hp.frequency.value = 5200;
-    ng.gain.value = amp * 0.45;
-    ns.connect(hp).connect(ng).connect(out);
-    ns.start(t0);
-  }
-
-  function make() {
-    if (!making) {
-      const off = new OAC(2, Math.ceil(44100 * 1.1), 44100);
-      // çın çın çın çın: four shakes, each a few bells at once, then a short rest before it repeats
-      [0, 0.15, 0.3, 0.45].forEach((t, i) => { for (let b = 0; b < 4; b++) hit(off, t + Math.random() * 0.018, (i ? 0.13 : 0.16), (b - 1.5) * 0.22); });
-      making = off.startRendering().then((r) => { buf = r; });
-    }
-    return making;
-  }
 
   function stop(fast) {
     if (!src) return;
@@ -86,28 +106,30 @@ function createBells() {
       const t = ctx.currentTime;
       g.gain.cancelScheduledValues(t);
       g.gain.setValueAtTime(g.gain.value, t);
-      g.gain.linearRampToValueAtTime(0, t + (fast ? 0.05 : 1.4));
-      s.stop(t + (fast ? 0.06 : 1.5));
+      g.gain.linearRampToValueAtTime(0, t + (fast ? 0.05 : 1.6));
+      s.stop(t + (fast ? 0.06 : 1.7));
     } catch (e) { /* already stopped */ }
   }
 
   return {
     async start(volume) {
       try {
-        if (!ctx || ctx.state !== 'running' || !OAC) return; // no click yet: stay quiet
-        await make();
+        if (!ctx || ctx.state !== 'running') return; // no click yet: stay quiet
+        if (!making) making = renderBells().then((b) => { buf = b; });
+        await making;
         stop(true);
         src = ctx.createBufferSource();
         src.buffer = buf;
         src.loop = true;
         gain = ctx.createGain();
         const t = ctx.currentTime;
+        // he comes from afar: the bells swell in, and fade as he goes
         gain.gain.setValueAtTime(0, t);
-        gain.gain.linearRampToValueAtTime(volume * 0.55, t + 1.8);
+        gain.gain.linearRampToValueAtTime(volume * 0.5, t + 2.4);
         pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
         src.connect(gain);
         (pan ? gain.connect(pan) : gain).connect(ctx.destination);
-        src.start();
+        src.start(0, Math.random() * 4);
       } catch (e) { /* no sound, no harm */ }
     },
     // -1 at the left edge of the screen, 1 at the right: the bells follow him
