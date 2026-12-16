@@ -3,10 +3,12 @@
 // from the same config when the language changes or the admin preview sends a draft.
 import { normalize, renderUI, renderGate, themeCSS, fontsHref, enabledSections, t, safeUrl, themeForDate, withTheme, mmss, esc } from './render.js';
 import { createStone } from './stone.js';
+import { createSnow } from './snow.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const PREVIEW = new URLSearchParams(location.search).has('preview') && window.parent !== window;
+const snow = createSnow({ preview: PREVIEW, reduce });
 
 // the announcement's × lasts until the browser is closed, so a returning visitor sees it again
 const sess = {
@@ -48,6 +50,7 @@ function applyTheme() {
   const link = $('#fonts-css');
   if (link.getAttribute('href') !== href) link.setAttribute('href', href);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', cfg.theme.colors.background);
+  snow.set(cfg.theme.snow, cfg.theme.colors.accent);
 }
 
 function renderAll() {
@@ -1182,6 +1185,7 @@ function showGate() {
 
 if (!PREVIEW) document.body.classList.add('gated');
 if (cfg.activeTheme) applyTheme();
+snow.set(cfg.theme.snow, cfg.theme.colors.accent);
 if (lang !== document.documentElement.lang || cfg.activeTheme) renderAll();
 else {
   const banner = $('.banner', ui);
@@ -1195,6 +1199,10 @@ wake();
 
 if (PREVIEW) {
   enter(false);
+  // the panel's button that brings the shoveler at once
+  window.addEventListener('message', (e) => {
+    if (e.origin === location.origin && e.data && e.data.type === 'ay:snow') snow.demo();
+  });
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || e.data.type !== 'ay:config') return;
     const prevLogo = cfg.media.logo.src;

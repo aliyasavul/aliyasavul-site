@@ -1350,7 +1350,7 @@ function tabThemes() {
   };
   const card = (th, i) => h('div', { class: 'card' },
     h('div', { class: 'card-h' },
-      h('b', { text: th.name + (live && live.id === th.id ? ' · bugün açık' : '') }),
+      h('b', { text: th.name + (th.theme && th.theme.snow && th.theme.snow.on ? ' · kar' : '') + (live && live.id === th.id ? ' · bugün açık' : '') }),
       h('div', { class: 'tools' },
         h('button', { type: 'button', class: 'icon-btn danger', title: 'Sil', 'aria-label': 'Temayı sil', onclick: async () => {
           if (!(await dialog({ title: 'Tema silinsin mi?', body: '“' + th.name + '” silinecek.', ok: 'Sil', danger: true }))) return;
@@ -1369,12 +1369,36 @@ function tabThemes() {
           : h('button', { type: 'button', class: 'btn small', onclick: () => { th.banner = clone(S.draft.banner); changed({ rerender: true }); toast('Şu anki duyuru bandı bu temaya eklendi.'); } }, 'Şu anki duyuru bandını ekle'))));
   return [
     h('p', { class: 'note', text: 'Tema; renkler, yazı tipleri, efektler ve taşın renginden oluşan kayıtlı bir görünüm. Bir temaya tarih verirsen o günler arasında site kendiliğinden o temaya geçer, sonra eski haline döner. Örneğin yılbaşı için 15.12 – 02.01.' }),
+    snowGroup(live),
     group('Otomatik geçiş', null, fToggle('themes.auto', 'Tarihi gelince temayı kendiliğinden aç', 'Kapalıysa temalar sadece sen “Ana görünüm yap” dediğinde kullanılır.')),
     group('Kayıtlı temalar', T.list.length ? null : 'Henüz kayıtlı tema yok. Önce istediğin renkleri ve taş rengini ayarla, sonra buradan tema olarak kaydet.',
       h('div', { class: 'list' }, T.list.map(card)),
       h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { type: 'button', class: 'btn small', onclick: save }, icon('plus'), 'Şu anki görünümü yeni tema olarak kaydet'))),
-    h('p', { class: 'f-h', text: 'Kar, ışıklar gibi temaya özel süslemeleri Kasım’da yılbaşı temasıyla birlikte ekleriz.' }),
   ];
+}
+
+// the New Year mode: snow from the start screen on, a drift at the bottom and the shoveler
+function snowGroup(live) {
+  const p = 'theme.snow.';
+  const demo = () => {
+    if (!get(p + 'on')) { toast('Önce “Kar yağsın”ı aç.'); return; }
+    if (!get(p + 'pile') || !get(p + 'shovel')) { toast('Kürekçi, “Altta biriksin” ve “Kürekçi gelip temizlesin” açıkken gelir.'); return; }
+    const f = $('#pv');
+    if (f && f.contentWindow) f.contentWindow.postMessage({ type: 'ay:snow' }, location.origin);
+  };
+  return group('Yılbaşı modu: kar',
+    'Açınca giriş ekranından itibaren bütün sitede kar yağar, kapatınca yavaşça durur. Bu ayarlar şu anki görünüme ait: görünümü bir temaya kaydedersen kar da onunla gelir, tarih verirsen sadece o günlerde yağar.'
+      + (live ? ' Bugün sitede “' + live.name + '” teması açık, sitede onun kar ayarı geçerli.' : ''),
+    fToggle(p + 'on', 'Kar yağsın', 'Telefonunda “hareketi azalt” ayarı açık olan ziyaretçilere gösterilmez.'),
+    fRange(p + 'amount', 'Yoğunluk', { min: 5, max: 100, fmt: (v) => '%' + v, info: 'Aynı anda düşen kar tanesi sayısı. Telefonun ekranı küçük olduğu için orada daha az tane düşer.' }),
+    fRange(p + 'size', 'Tane boyutu', { min: 50, max: 200, step: 5, fmt: (v) => '%' + v }),
+    fRange(p + 'speed', 'Düşme hızı', { min: 50, max: 200, step: 5, fmt: (v) => '%' + v }),
+    fToggle(p + 'pile', 'Altta biriksin', 'Düşen kar ekranın altında yığılır. Alttaki yazılar ve düğmeler karın önünde kalır.'),
+    fRange(p + 'depth', 'Birikinti en fazla', { min: 8, max: 80, fmt: (v) => v + ' px', info: 'Kar en fazla bu yüksekliğe kadar birikir.' }),
+    fToggle(p + 'shovel', 'Kürekçi gelip temizlesin', 'Kar birikince küçük bir piksel karakter gelir, karı küreyip gider.'),
+    fRange(p + 'every', 'Kürekçi kaç saniyede bir gelsin', { min: 15, max: 300, step: 5, fmt: (v) => v + ' sn', info: 'Kar bu sürede birikir, sonra kürekçi gelir. Ziyaretçiler sitede genelde bir iki dakika kalır.' }),
+    fSelect(p + 'look', 'Kürekçinin renkleri', [{ value: 'color', label: 'Renkli' }, { value: 'gb', label: 'Game Boy yeşili' }, { value: 'site', label: 'Sitenin renkleri' }]),
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn small', onclick: demo }, 'Kürekçiyi önizlemede şimdi göster')));
 }
 
 function tabReset() {

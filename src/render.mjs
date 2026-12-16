@@ -90,6 +90,9 @@ export const DEFAULTS = {
     stone: { preset: 'natural', ...STONE_PRESETS.natural },
     // text sizes (px; titles and their line height in %), and how long texts are cut
     type: { h2: 100, h2lh: 105, body: 16, k: 13, v: 15, vAlign: 'left', era: 12, btn: 15, sub: 12, small: 14, pkn: 20, pkp: 15, rect: 15, mail: 17, banner: 13, gate: 12, note: 14, more: true, clamp: 6 },
+    // the New Year mode: snow over the site, a drift along the bottom and a little shoveler
+    // (amount, size and speed in %, the drift's height in px, how often he comes in seconds)
+    snow: { on: false, amount: 50, size: 100, speed: 100, pile: true, depth: 28, shovel: true, every: 40, look: 'color' },
   },
   // saved looks (for example a New Year theme) that can switch on by themselves between two dates
   themes: { auto: true, list: [] },
@@ -290,7 +293,7 @@ const MD = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
 function sanitizeTheme(th) {
   const base = DEFAULTS.theme;
-  for (const k of ['fonts', 'colors', 'effects', 'stone', 'type']) if (!isObj(th[k])) th[k] = clone(base[k]);
+  for (const k of ['fonts', 'colors', 'effects', 'stone', 'type', 'snow']) if (!isObj(th[k])) th[k] = clone(base[k]);
   const ty = th.type;
   for (const [k, lo, hi] of [['h2', 60, 150], ['h2lh', 80, 160], ['body', 12, 22], ['k', 9, 18], ['v', 11, 22], ['era', 9, 18], ['btn', 11, 20], ['sub', 9, 18], ['small', 10, 20], ['pkn', 12, 30], ['pkp', 10, 24], ['rect', 11, 24], ['mail', 12, 26], ['banner', 10, 20], ['gate', 9, 20], ['note', 10, 22], ['clamp', 3, 15]]) ty[k] = clampNum(ty[k], lo, hi, base.type[k]);
   ty.more = ty.more !== false;
@@ -305,6 +308,12 @@ function sanitizeTheme(th) {
   st.hue = clampNum(st.hue, -60, 60, 0);
   st.saturation = clampNum(st.saturation, 40, 160, 100);
   st.brightness = clampNum(st.brightness, 70, 130, 100);
+  const sn = th.snow;
+  sn.on = sn.on === true;
+  sn.pile = sn.pile !== false;
+  sn.shovel = sn.shovel !== false;
+  for (const [k, lo, hi] of [['amount', 5, 100], ['size', 50, 200], ['speed', 50, 200], ['depth', 8, 80], ['every', 15, 300]]) sn[k] = clampNum(sn[k], lo, hi, base.snow[k]);
+  if (!['color', 'gb', 'site'].includes(sn.look)) sn.look = base.snow.look;
   return th;
 }
 
