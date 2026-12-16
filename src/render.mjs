@@ -54,6 +54,7 @@ export const PRESETS = {
   blood: { background: '#030101', text: '#efe6e1', muted: '#a8928c', accent: '#c4202c', accentText: '#fff3ef', line: '#efe6e1', panel: '#0a0303', bannerBackground: '#8f141c', bannerText: '#fff3ef', logo: '#f3ece8', glow: '#ff6a3c', timeline: '#ff6b4a' },
   ash: { background: '#0b0b0c', text: '#e6e6e6', muted: '#8e8e93', accent: '#f0f0f0', accentText: '#0b0b0c', line: '#e6e6e6', panel: '#111113', bannerBackground: '#e6e6e6', bannerText: '#0b0b0c', logo: '#ffffff', glow: '#ffb060', timeline: '#ffffff' },
   toxic: { background: '#020302', text: '#e7ecdf', muted: '#94a088', accent: '#a6d84b', accentText: '#071003', line: '#e7ecdf', panel: '#060a04', bannerBackground: '#a6d84b', bannerText: '#071003', logo: '#f0f5e8', glow: '#d8ff6a', timeline: '#dcff7a' },
+  yilbasi: { background: '#040806', text: '#f2ece2', muted: '#a3ad9f', accent: '#d6343d', accentText: '#fff7f0', line: '#f2ece2', panel: '#07100b', bannerBackground: '#1f6b43', bannerText: '#fff7f0', logo: '#f6f1e7', glow: '#ff6a3d', timeline: '#e0b552' },
 };
 
 // natural kinds of amber: the colour shift keeps the stone believable
@@ -93,6 +94,10 @@ export const DEFAULTS = {
     // the New Year mode: snow over the site, a drift along the bottom and a little shoveler
     // (amount, size and speed in %, the drift's height in px, how often he comes in seconds)
     snow: { on: false, amount: 50, size: 100, speed: 100, pile: true, depth: 28, shovel: true, every: 40, look: 'color' },
+    // lights wound round the stone, and Santa now and then flying over the top with his reindeer,
+    // dropping a present that holds a discount code (every: seconds between his flights)
+    lights: { on: false, look: 'multi' },
+    santa: { on: false, every: 70, code: 'YILBASI10', title: bi('Hediyen var!', 'A present for you!'), text: bi('Yeni yıla özel derslerde %10 indirim. Bana yazarken bu kodu gönder.', '10% off lessons for the new year. Send me this code when you get in touch.') },
   },
   // saved looks (for example a New Year theme) that can switch on by themselves between two dates
   themes: { auto: true, list: [] },
@@ -293,7 +298,7 @@ const MD = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
 function sanitizeTheme(th) {
   const base = DEFAULTS.theme;
-  for (const k of ['fonts', 'colors', 'effects', 'stone', 'type', 'snow']) if (!isObj(th[k])) th[k] = clone(base[k]);
+  for (const k of ['fonts', 'colors', 'effects', 'stone', 'type', 'snow', 'lights', 'santa']) if (!isObj(th[k])) th[k] = clone(base[k]);
   const ty = th.type;
   for (const [k, lo, hi] of [['h2', 60, 150], ['h2lh', 80, 160], ['body', 12, 22], ['k', 9, 18], ['v', 11, 22], ['era', 9, 18], ['btn', 11, 20], ['sub', 9, 18], ['small', 10, 20], ['pkn', 12, 30], ['pkp', 10, 24], ['rect', 11, 24], ['mail', 12, 26], ['banner', 10, 20], ['gate', 9, 20], ['note', 10, 22], ['clamp', 3, 15]]) ty[k] = clampNum(ty[k], lo, hi, base.type[k]);
   ty.more = ty.more !== false;
@@ -314,6 +319,14 @@ function sanitizeTheme(th) {
   sn.shovel = sn.shovel !== false;
   for (const [k, lo, hi] of [['amount', 5, 100], ['size', 50, 200], ['speed', 50, 200], ['depth', 8, 80], ['every', 15, 300]]) sn[k] = clampNum(sn[k], lo, hi, base.snow[k]);
   if (!['color', 'gb', 'site'].includes(sn.look)) sn.look = base.snow.look;
+  const li = th.lights;
+  li.on = li.on === true;
+  if (!['multi', 'warm', 'gold'].includes(li.look)) li.look = base.lights.look;
+  const sa = th.santa;
+  sa.on = sa.on === true;
+  sa.every = clampNum(sa.every, 20, 600, base.santa.every);
+  sa.code = String(sa.code ?? '').replace(/[^0-9A-Za-zÇĞİÖŞÜçğıöşü_-]/g, '').slice(0, 24) || base.santa.code;
+  for (const k of ['title', 'text']) { const v = biOf(sa[k]); sa[k] = v.tr || v.en ? { tr: v.tr.slice(0, 200), en: v.en.slice(0, 200) } : clone(base.santa[k]); }
   return th;
 }
 

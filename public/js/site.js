@@ -4,11 +4,15 @@
 import { normalize, renderUI, renderGate, themeCSS, fontsHref, enabledSections, t, safeUrl, themeForDate, withTheme, mmss, esc } from './render.js';
 import { createStone } from './stone.js';
 import { createSnow } from './snow.js';
+import { createSanta } from './santa.js';
+import { createLights } from './lights.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const PREVIEW = new URLSearchParams(location.search).has('preview') && window.parent !== window;
 const snow = createSnow({ preview: PREVIEW, reduce });
+const santa = createSanta({ preview: PREVIEW, reduce, ground: (x) => snow.groundAt(x) });
+let lights = null; // New Year lights on the 3D stone (not on the video one)
 
 // the announcement's × lasts until the browser is closed, so a returning visitor sees it again
 const sess = {
@@ -50,7 +54,14 @@ function applyTheme() {
   const link = $('#fonts-css');
   if (link.getAttribute('href') !== href) link.setAttribute('href', href);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', cfg.theme.colors.background);
+  decorate();
+}
+
+// the New Year decorations of the theme: snow, lights wound round the stone, and Santa
+function decorate() {
   snow.set(cfg.theme.snow, cfg.theme.colors.accent);
+  santa.set(cfg.theme.santa, (v) => t(v, lang));
+  if (lights) lights.set(stone3d ? cfg.theme.lights : null);
 }
 
 function renderAll() {
@@ -205,6 +216,7 @@ function useVideo() {
   if (usingVideo) return;
   usingVideo = true;
   stone3d = null;
+  if (lights) lights.set(null);
   glCanvas.hidden = true;
   video.hidden = false;
   const st = cfg.media.stone;
@@ -230,6 +242,7 @@ try {
     });
   }
 } catch (e) { stone3d = null; }
+if (stone3d) lights = createLights(glCanvas, { reduce });
 if (!stone3d) useVideo();
 function applyStoneColor() {
   const st = cfg.theme.stone;
@@ -306,6 +319,7 @@ function tick(now) {
     Math.abs(vt.x - m.view.x) + Math.abs(vt.y - m.view.y) + Math.abs(vt.h - m.view.h) > 0.0005 || Math.abs(pointer.x - pointerS.x) + Math.abs(pointer.y - pointerS.y) > 0.002;
   skip = busy ? false : !skip;
   if (stone3d && !skip) stone3d.render({ yaw, pitch, roll: m.roll, tilt: lean, lift: lvl * 0.5 * g, dist: m.dist, view });
+  if (lights) lights.view({ yaw, pitch, roll: m.roll, tilt: lean, dist: m.dist, view });
   // keep the stone alive while the page is open; before the start screen is passed, only until the first frame is up
   if (started || !stone3d || !stone3d.drawn) wake();
 }
@@ -1185,7 +1199,7 @@ function showGate() {
 
 if (!PREVIEW) document.body.classList.add('gated');
 if (cfg.activeTheme) applyTheme();
-snow.set(cfg.theme.snow, cfg.theme.colors.accent);
+decorate();
 if (lang !== document.documentElement.lang || cfg.activeTheme) renderAll();
 else {
   const banner = $('.banner', ui);
@@ -1202,6 +1216,7 @@ if (PREVIEW) {
   // the panel's button that brings the shoveler at once
   window.addEventListener('message', (e) => {
     if (e.origin === location.origin && e.data && e.data.type === 'ay:snow') snow.demo();
+    if (e.origin === location.origin && e.data && e.data.type === 'ay:santa') santa.demo();
   });
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || e.data.type !== 'ay:config') return;

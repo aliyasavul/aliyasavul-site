@@ -294,5 +294,11 @@ export function createSnow({ preview = false, reduce = false } = {}) {
     c.restore();
   }
 
-  return { set, demo };
+  // how high the drift is at x, for Santa's present that lands on it
+  function groundAt(x) {
+    if (!opt.on || !opt.pile || !pile.length) return 0;
+    return pile[Math.max(0, Math.min(pile.length - 1, Math.floor(x / BW)))] * fade;
+  }
+
+  return { set, demo, groundAt };
 }

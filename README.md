@@ -10,7 +10,7 @@ Her bölümün (ve giriş ekranının) sonunda **Satır ekle** ve **Düğme ekle
 
 Portfolyo'ya yüklediğin kayıtlar sitenin müziğidir: ziyaretçi sesi açınca karışık sırayla çalar, sol altta şarkının adı ve önceki / durdur / sonraki tuşları görünür. Spotify şarkıları Spotify'ın kendi küçük oynatıcısıyla çıkar; play'e basınca hemen çalar ve sitenin müziği durur.
 
-**Temalar** sekmesindeki **Yılbaşı modu** sitede kar yağdırır: kar altta birikir, arada küçük bir piksel kürekçi gelip temizler. Kapatınca kar yavaşça durur. Kar ayarları görünümün bir parçasıdır; görünümü tarihli bir temaya kaydedersen kar sadece o günlerde yağar.
+**Temalar** sekmesinde hazır bir **Yılbaşı teması** var: kırmızı ve yeşil renkler, kiraz rengi kehribar, taşa dolanan ışıklar ve arada tepeden geçip hediye bırakan Noel Baba (hediyede admin'den değiştirebileceğin bir indirim kodu çıkar). Eklediğinde 15 Aralık – 2 Ocak arasında kendiliğinden açılır. Aynı sekmedeki **Yılbaşı modu** sitede kar yağdırır: kar altta birikir, arada küçük bir piksel kürekçi gelip temizler. Kapatınca kar yavaşça durur. Kar ayarları görünümün bir parçasıdır; görünümü tarihli bir temaya kaydedersen kar sadece o günlerde yağar.
 
 Her yayın bir sürüm olarak saklanır. Beğenmediğin bir değişikliği panelde **Geçmiş sürümler** bölümünden geri alabilirsin.
 

@@ -503,3 +503,22 @@ body.mute-site .sound, body.mute-site .gate-sound, body.mute-site .now { visibil
 body.gated .snow { z-index: 5; }
 .hud .bottom { transform: translateY(calc(-1 * var(--snow-h, 0px))); transition: transform .8s ease; }
 .hud .bottom::before { bottom: calc(-16px - env(safe-area-inset-bottom, 0px) - var(--snow-h, 0px)); }
+
+/* New Year: lights on the stone, Santa's team, his present and what is inside it */
+.lights { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.santa { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+.gift { position: fixed; left: 0; top: 0; z-index: 5; width: 32px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; animation: gift-glow 1.6s ease-in-out infinite; }
+.gift canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+@keyframes gift-glow { 0%, 100% { filter: drop-shadow(0 0 5px rgba(255, 214, 130, .5)); } 50% { filter: drop-shadow(0 0 13px rgba(255, 214, 130, .95)); } }
+.gift-pop { position: fixed; inset: 0; z-index: 7; display: grid; place-items: center; padding: 24px; background: rgba(0, 0, 0, .62); opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s linear .25s; }
+.gift-pop.on { opacity: 1; visibility: visible; transition: opacity .25s; }
+.gift-card { position: relative; width: min(360px, 100%); padding: 30px 24px 24px; border: 1px solid var(--line-strong, var(--line)); background: var(--bg); color: var(--text); text-align: center; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
+.gift-card > canvas { width: 64px; height: 64px; image-rendering: pixelated; }
+.gift-t { margin: 10px 0 8px; font: 600 24px/1.1 var(--f-display); letter-spacing: .08em; text-transform: uppercase; }
+.gift-s { margin: 0 0 18px; font: 400 15px/1.5 var(--f-body); color: var(--muted); }
+.gift-c { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-bottom: 14px; }
+.gift-c code { padding: 10px 14px; border: 1px dashed var(--accent); color: var(--accent); font: 600 20px/1 var(--f-mono); letter-spacing: .14em; }
+.gift-copy, .gift-go { padding: 12px 16px; font: 600 13px/1 var(--f-display); letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+.gift-copy { border: 1px solid var(--line); background: none; color: var(--text); }
+.gift-go { width: 100%; border: 0; background: var(--accent); color: var(--accent-ink); }
+.gift-x { position: absolute; top: 6px; right: 8px; width: 36px; height: 36px; border: 0; background: none; color: var(--text); font-size: 24px; line-height: 1; cursor: pointer; }

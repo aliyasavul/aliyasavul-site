@@ -585,7 +585,7 @@ const COLOR_LABELS = {
   glow: ['Taşın ışıltısı', 'Kehribarın etrafındaki parlama'],
   timeline: ['Zaman çizelgesindeki ışık', 'Üstteki çizgide bölümler arasında ilerleyen ışık'],
 };
-const PRESET_NAMES = { amber: 'Kehribar', bone: 'Kemik', blood: 'Kan', ash: 'Kül', toxic: 'Zehir' };
+const PRESET_NAMES = { amber: 'Kehribar', bone: 'Kemik', blood: 'Kan', ash: 'Kül', toxic: 'Zehir', yilbasi: 'Yılbaşı' };
 const STONE_NAMES = { natural: 'Doğal', honey: 'Bal', cherry: 'Kiraz', cognac: 'Konyak', lemon: 'Limon', green: 'Yeşil kehribar' };
 const STRING_LABELS = {
   soundOff: 'Alt köşe: ses kapalıyken', nowPlaying: 'Alt köşe: ses açıkken / şarkı çalarken', paused: 'Alt köşe: şarkı duraklatılınca', loading: 'Alt köşe: Spotify şarkısı açılırken', recording: 'Alt köşe: kendi kaydın çalarken', player: 'Alt köşedeki çalan şarkı (sesli okuyucu)', soundOn: 'Ses düğmesi: aç', soundMute: 'Ses düğmesi: kapat',
@@ -1493,7 +1493,9 @@ function tabThemes() {
           : h('button', { type: 'button', class: 'btn small', onclick: () => { th.banner = clone(S.draft.banner); changed({ rerender: true }); toast('Şu anki duyuru bandı bu temaya eklendi.'); } }, 'Şu anki duyuru bandını ekle'))));
   return [
     h('p', { class: 'note', text: 'Tema; renkler, yazı tipleri, efektler ve taşın renginden oluşan kayıtlı bir görünüm. Bir temaya tarih verirsen o günler arasında site kendiliğinden o temaya geçer, sonra eski haline döner. Örneğin yılbaşı için 15.12 – 02.01.' }),
+    readyGroup(),
     snowGroup(live),
+    decoGroup(live),
     group('Otomatik geçiş', null, fToggle('themes.auto', 'Tarihi gelince temayı kendiliğinden aç', 'Kapalıysa temalar sadece sen “Ana görünüm yap” dediğinde kullanılır.')),
     group('Kayıtlı temalar', T.list.length ? null : 'Henüz kayıtlı tema yok. Önce istediğin renkleri ve taş rengini ayarla, sonra buradan tema olarak kaydet.',
       h('div', { class: 'list' }, T.list.map(card)),
@@ -1502,17 +1504,66 @@ function tabThemes() {
 }
 
 // the New Year mode: snow from the start screen on, a drift at the bottom and the shoveler
+// the decorations of the theme that is on the site today, or else of the main look
+const themeBase = (live) => { const i = live ? S.draft.themes.list.indexOf(live) : -1; return i >= 0 ? 'themes.list.' + i + '.theme.' : 'theme.'; };
+function liveGroup(live, title, hint, ...kids) {
+  // a saved theme's settings have no “first value” to go back to
+  if (live) for (const k of kids) if (k && k.querySelectorAll) { k.removeAttribute('data-path'); k.querySelectorAll('[data-path]').forEach((e) => e.removeAttribute('data-path')); }
+  return group(title, hint, ...kids);
+}
+
+// a ready New Year look: red and green, the snow, the lights and Santa, on between two dates
+function readyGroup() {
+  const T = S.draft.themes, has = T.list.some((th) => th.name === 'Yılbaşı'), p = PRESETS.yilbasi;
+  const add = () => {
+    const theme = clone(S.draft.theme);
+    theme.preset = 'yilbasi';
+    theme.colors = { ...p };
+    theme.stone = { preset: 'cherry', ...STONE_PRESETS.cherry };
+    for (const k of ['snow', 'lights', 'santa']) theme[k] = { ...theme[k], on: true };
+    T.list.push({ id: 't' + Date.now().toString(36), name: 'Yılbaşı', from: '12-15', to: '01-02', theme, banner: null });
+    T.auto = true;
+    changed({ rerender: true });
+    toast('Yılbaşı teması eklendi: 15 Aralık ile 2 Ocak arasında kendiliğinden açılır. Yayınla’ya basınca sitede görünür.', { ms: 8000 });
+  };
+  return group('Hazır tema: Yılbaşı', 'Kırmızı ve yeşil tonlar, kiraz rengi kehribar, kar, taşa dolanan ışıklar ve Noel Baba bir arada. Yazı tiplerin aynı kalır. Eklediğinde 15 Aralık ile 2 Ocak arasında kendiliğinden açılır; tarihleri aşağıdaki kartından değiştirebilirsin.',
+    h('div', { class: 'row', style: 'align-items:center;gap:12px' },
+      h('span', { class: 'sw', 'aria-hidden': 'true' }, [p.background, p.accent, p.bannerBackground, p.timeline, p.text].map((c) => h('i', { style: 'background:' + c }))),
+      has ? h('span', { class: 'f-h', text: 'Eklendi: aşağıda “Yılbaşı” kartında.' }) : h('button', { type: 'button', class: 'btn small primary', onclick: add }, icon('plus'), 'Yılbaşı temasını ekle')));
+}
+
+// lights on the stone, and Santa with a present that holds a discount code
+function decoGroup(live) {
+  const base = themeBase(live), l = base + 'lights.', s = base + 'santa.';
+  const fly = () => {
+    if (!get(s + 'on')) { toast('Önce “Noel Baba geçsin”i aç.'); return; }
+    const f = $('#pv');
+    if (f && f.contentWindow) f.contentWindow.postMessage({ type: 'ay:santa' }, location.origin);
+  };
+  return liveGroup(live, 'Yılbaşı süsleri: ışıklar ve Noel Baba',
+    'Taşa dolanan ışıklar ve arada tepeden geçen Noel Baba. Bıraktığı hediyeye tıklayan indirim kodunu görür, kopyalayıp sana yazabilir. Her ziyaretçi hediyeyi bir kez açar.'
+      + (live ? ' Bugün sitede “' + live.name + '” teması açık: buradaki ayarlar o temaya kaydedilir.' : ''),
+    fToggle(l + 'on', 'Taşa ışıklar dolansın', 'Taşla birlikte döner; arkada kalan ampuller taşın içinden hafifçe parlar.'),
+    fSelect(l + 'look', 'Işıkların rengi', [{ value: 'multi', label: 'Renkli' }, { value: 'warm', label: 'Sıcak beyaz' }, { value: 'gold', label: 'Altın' }]),
+    fToggle(s + 'on', 'Noel Baba geçsin, hediye bıraksın', 'Geyikleriyle ekranın üstünden geçer; hediye karın üstüne düşer.'),
+    fRange(s + 'every', 'Kaç saniyede bir geçsin', { min: 20, max: 600, step: 10, fmt: (v) => v + ' sn', info: 'İlk geçişi, siteye girdikten yaklaşık 10 saniye sonra.' }),
+    fText(s + 'code', 'İndirim kodu'),
+    fBi(s + 'title', 'Hediyenin başlığı'),
+    fBi(s + 'text', 'Hediyenin yazısı', { multiline: true, rows: 2 }),
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn small', onclick: fly }, 'Noel Baba’yı önizlemede şimdi geçir')));
+}
+
 function snowGroup(live) {
-  const p = 'theme.snow.';
+  const p = themeBase(live) + 'snow.';
   const demo = () => {
     if (!get(p + 'on')) { toast('Önce “Kar yağsın”ı aç.'); return; }
     if (!get(p + 'pile') || !get(p + 'shovel')) { toast('Kürekçi, “Altta biriksin” ve “Kürekçi gelip temizlesin” açıkken gelir.'); return; }
     const f = $('#pv');
     if (f && f.contentWindow) f.contentWindow.postMessage({ type: 'ay:snow' }, location.origin);
   };
-  return group('Yılbaşı modu: kar',
+  return liveGroup(live, 'Yılbaşı modu: kar',
     'Açınca giriş ekranından itibaren bütün sitede kar yağar, kapatınca yavaşça durur. Bu ayarlar şu anki görünüme ait: görünümü bir temaya kaydedersen kar da onunla gelir, tarih verirsen sadece o günlerde yağar.'
-      + (live ? ' Bugün sitede “' + live.name + '” teması açık, sitede onun kar ayarı geçerli.' : ''),
+      + (live ? ' Bugün sitede “' + live.name + '” teması açık: buradaki ayarlar o temaya kaydedilir.' : ''),
     fToggle(p + 'on', 'Kar yağsın', 'Telefonunda “hareketi azalt” ayarı açık olan ziyaretçilere gösterilmez.'),
     fRange(p + 'amount', 'Yoğunluk', { min: 5, max: 100, fmt: (v) => '%' + v, info: 'Aynı anda düşen kar tanesi sayısı. Telefonun ekranı küçük olduğu için orada daha az tane düşer.' }),
     fRange(p + 'size', 'Tane boyutu', { min: 50, max: 200, step: 5, fmt: (v) => '%' + v }),
@@ -1686,7 +1737,7 @@ function postPreview(focus) {
   let fc = focus;
   if (fc === undefined) fc = (tab && tab.focus === 'gate') || (S.pvGate && S.tab === 'type') ? 'gate' : undefined;
   if (fc === null) fc = undefined;
-  f.contentWindow.postMessage({ type: 'ay:config', cfg: previewCfg(), lang: S.pvLang, focus: fc, previewTheme: S.tab === 'themes' ? S.previewTheme : null }, location.origin);
+  f.contentWindow.postMessage({ type: 'ay:config', cfg: previewCfg(), lang: S.pvLang, focus: fc, previewTheme: S.tab === 'themes' ? S.previewTheme || (themeForDate(S.draft) || {}).id || null : null }, location.origin);
 }
 
 function fitPreview() {
