@@ -1,8 +1,8 @@
 {
   "version": 1,
   "meta": {
-    "rev": "mvhd6365-wfmikg",
-    "updatedAt": "2026-10-21T00:18:26.573Z"
+    "rev": "mxpfbf7i-d28cab",
+    "updatedAt": "2026-12-16T01:00:08.766Z"
   },
   "site": {
     "name": "Ali Yasavul",
@@ -60,6 +60,12 @@
       "vAlign": "left",
       "era": 12,
       "btn": 15,
+      "sub": 12,
+      "small": 14,
+      "pkn": 20,
+      "pkp": 15,
+      "rect": 15,
+      "mail": 17,
       "banner": 13,
       "gate": 16,
       "note": 17,
@@ -142,8 +148,8 @@
   "banner": {
     "enabled": true,
     "text": {
-      "tr": "SINIRLI KONTEJAN: ARALIK AYINA KADAR TÜM HİZMETLERİMDE %10 İNDİRİM",
-      "en": "LIMITED AVAILABILITY: 10% DISCOUNT ON ALL MY SERVICES UNTIL DECEMBER"
+      "tr": "DERS ÜCRETLERİ 2027 OCAK AYI İTİBARİYLE DEĞİŞECEKTİR.",
+      "en": "LESSON FEES WILL BE UPDATED AS OF JANUARY 2027."
     },
     "linkLabel": {
       "tr": "Yer ayırt",
@@ -231,7 +237,20 @@
       ],
       "extras": [],
       "titleSize": 100,
-      "titleLh": 0
+      "titleLh": 0,
+      "sizes": {
+        "era": 100,
+        "body": 100,
+        "k": 100,
+        "v": 100,
+        "sub": 100,
+        "small": 100,
+        "btn": 100,
+        "pkn": 100,
+        "pkp": 100,
+        "rect": 100,
+        "mail": 100
+      }
     },
     {
       "id": "production",
@@ -291,7 +310,20 @@
       ],
       "extras": [],
       "titleSize": 100,
-      "titleLh": 0
+      "titleLh": 0,
+      "sizes": {
+        "era": 100,
+        "body": 100,
+        "k": 100,
+        "v": 100,
+        "sub": 100,
+        "small": 100,
+        "btn": 100,
+        "pkn": 100,
+        "pkp": 100,
+        "rect": 100,
+        "mail": 100
+      }
     },
     {
       "id": "lessons",
@@ -406,7 +438,20 @@
       },
       "extras": [],
       "titleSize": 100,
-      "titleLh": 0
+      "titleLh": 0,
+      "sizes": {
+        "era": 100,
+        "body": 100,
+        "k": 100,
+        "v": 100,
+        "sub": 100,
+        "small": 100,
+        "btn": 100,
+        "pkn": 100,
+        "pkp": 100,
+        "rect": 100,
+        "mail": 100
+      }
     },
     {
       "id": "work",
@@ -464,7 +509,36 @@
           }
         }
       ],
-      "videos": [],
+      "videos": [
+        {
+          "url": "https://www.youtube.com/watch?v=Pv-_fItv4hQ",
+          "title": {
+            "tr": "Velev Ki - En Baştan Başlat Guitar Playthrough",
+            "en": "Velev Ki - En Baştan Başlat Guitar Playthrough"
+          }
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=F_sbDrTmQbs",
+          "title": {
+            "tr": "Velev Ki - Angel Wings (Guitar & Bass Official Playthrough)",
+            "en": "Velev Ki - Angel Wings (Guitar & Bass Official Playthrough)"
+          }
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=DQvFNJzIExs",
+          "title": {
+            "tr": "Velev Ki - Break Free (Guitar & Bass Official Playthrough)",
+            "en": "Velev Ki - Break Free (Guitar & Bass Official Playthrough)"
+          }
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=9kU6lozcsyc",
+          "title": {
+            "tr": "Velev Ki - Sinking Deeper (Guitar & Bass Official Playthrough)",
+            "en": "Velev Ki - Sinking Deeper (Guitar & Bass Official Playthrough)"
+          }
+        }
+      ],
       "recordings": [],
       "tracks": [
         {
@@ -515,7 +589,20 @@
       ],
       "extras": [],
       "titleSize": 100,
-      "titleLh": 0
+      "titleLh": 0,
+      "sizes": {
+        "era": 100,
+        "body": 100,
+        "k": 100,
+        "v": 100,
+        "sub": 100,
+        "small": 100,
+        "btn": 100,
+        "pkn": 100,
+        "pkp": 100,
+        "rect": 100,
+        "mail": 100
+      }
     },
     {
       "id": "gallery",
@@ -579,7 +666,20 @@
       },
       "extras": [],
       "titleSize": 100,
-      "titleLh": 0
+      "titleLh": 0,
+      "sizes": {
+        "era": 100,
+        "body": 100,
+        "k": 100,
+        "v": 100,
+        "sub": 100,
+        "small": 100,
+        "btn": 100,
+        "pkn": 100,
+        "pkp": 100,
+        "rect": 100,
+        "mail": 100
+      }
     },
     {
       "id": "contact",
@@ -640,7 +740,19 @@
           "2026-11-20",
           "2026-11-21",
           "2026-11-27",
-          "2026-11-28"
+          "2026-11-28",
+          "2026-12-18",
+          "2026-12-19",
+          "2026-12-20",
+          "2026-12-25",
+          "2026-12-26",
+          "2026-12-31",
+          "2027-01-01",
+          "2027-01-02",
+          "2027-01-08",
+          "2027-01-09",
+          "2027-01-15",
+          "2027-01-16"
         ]
       },
       "links": [
@@ -659,7 +771,20 @@
       ],
       "extras": [],
       "titleSize": 100,
-      "titleLh": 0
+      "titleLh": 0,
+      "sizes": {
+        "era": 100,
+        "body": 100,
+        "k": 100,
+        "v": 100,
+        "sub": 100,
+        "small": 100,
+        "btn": 100,
+        "pkn": 100,
+        "pkp": 100,
+        "rect": 100,
+        "mail": 100
+      }
     }
   ],
   "strings": {
