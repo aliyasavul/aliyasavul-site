@@ -1,8 +1,8 @@
 {
   "version": 1,
   "meta": {
-    "rev": "mxph4peb-2li6bq",
-    "updatedAt": "2026-12-16T01:50:54.611Z"
+    "rev": "mxpi1fmo-au8eta",
+    "updatedAt": "2026-12-16T02:16:21.600Z"
   },
   "site": {
     "name": "Ali Yasavul",
@@ -85,11 +85,13 @@
     },
     "lights": {
       "on": true,
-      "look": "multi"
+      "look": "multi",
+      "size": 140
     },
     "santa": {
       "on": true,
       "every": 70,
+      "bells": 50,
       "code": "YILBASI10",
       "title": {
         "tr": "Hediyen var!",
@@ -165,22 +167,24 @@
           },
           "snow": {
             "on": true,
-            "amount": 95,
+            "amount": 93,
             "size": 60,
             "speed": 140,
             "pile": true,
-            "depth": 27,
+            "depth": 36,
             "shovel": true,
-            "every": 15,
+            "every": 50,
             "look": "color"
           },
           "lights": {
             "on": true,
-            "look": "multi"
+            "look": "multi",
+            "size": 120
           },
           "santa": {
             "on": true,
             "every": 70,
+            "bells": 50,
             "code": "YILBASI10",
             "title": {
               "tr": "Hediyen var!",
