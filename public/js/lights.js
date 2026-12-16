@@ -199,42 +199,65 @@ export function createLights(glCanvas, { reduce = false } = {}) {
       t.beginPath(); t.arc(gx, gy, rs * 1.25, 0, TAU); t.fill();
       t.fillStyle = rgba(col, 0.8 * e, 0.75);
       t.beginPath(); t.arc(gx, gy, rs * 0.6, 0, TAU); t.fill();
-      // the LED: a dark socket and a clear capsule, its colour coming from the light inside
+      // the LED: a dark socket, and a clear glass capsule with the light inside it
       const len = Math.hypot(tx - bx, ty - by), ang = Math.atan2(ty - by, tx - bx);
       const lit = Math.sin(ang) * LIGHT[0] - Math.cos(ang) * LIGHT[1] > 0 ? -1 : 1;
+      const x0 = len * 0.26, x1 = Math.max(x0, len), r = rs * 0.85, chip = x0 + (x1 - x0) * 0.35;
       c.save();
       c.translate(bx, by);
       c.rotate(ang);
       c.globalCompositeOperation = 'source-over';
       c.globalAlpha = f;
-      c.fillStyle = '#16301f';
-      capsule(c, 0, len * 0.3, rs * 0.9);
+      const sock = c.createLinearGradient(0, lit * rs, 0, -lit * rs);
+      sock.addColorStop(0, '#41704e');
+      sock.addColorStop(0.5, '#1a3524');
+      sock.addColorStop(1, '#0b170f');
+      c.fillStyle = sock;
+      capsule(c, 0, len * 0.3, rs * 0.95);
       c.fill();
-      const g = c.createLinearGradient(0, lit * rs * 0.8, 0, -lit * rs * 0.8);
-      g.addColorStop(0, rgba(col, 0.75, 0.65));
-      g.addColorStop(0.5, rgba(col, 0.55, 0.2));
-      g.addColorStop(1, rgba(col, 0.75, 0));
-      c.fillStyle = g;
-      capsule(c, len * 0.26, len, rs * 0.8);
-      c.fill();
-      // the core, burnt white like in a photo, and a glint on the plastic
+      // inside the glass: its own light, brightest at the chip and at the dome of the tip, where
+      // the lens gathers it; the glass itself is almost clear
+      c.save();
+      capsule(c, x0, x1, r);
+      c.clip();
       c.globalCompositeOperation = 'lighter';
-      const k = c.createRadialGradient(len * 0.62, 0, 0, len * 0.62, 0, rs * 0.9);
-      k.addColorStop(0, 'rgba(255, 255, 255, ' + (0.95 * e).toFixed(3) + ')');
-      k.addColorStop(0.45, rgba(col, 0.7 * e, 0.4));
-      k.addColorStop(1, rgba(col, 0));
-      c.fillStyle = k;
-      c.beginPath(); c.arc(len * 0.62, 0, rs * 0.9, 0, TAU); c.fill();
-      if (len > rs * 0.9) {
-        c.globalCompositeOperation = 'source-over';
-        c.strokeStyle = 'rgba(255, 255, 255, ' + (0.5 * f).toFixed(3) + ')';
-        c.lineWidth = Math.max(0.5, rs * 0.18);
-        c.lineCap = 'round';
+      let g = c.createRadialGradient(chip, 0, 0, chip, 0, r * 2 + (x1 - x0) * 0.7);
+      g.addColorStop(0, rgba(col, 0.95 * e, 0.8));
+      g.addColorStop(0.18, rgba(col, 0.95 * e, 0.05));
+      g.addColorStop(0.6, rgba(col, 0.6 * e));
+      g.addColorStop(1, rgba(col, 0.32 * e));
+      c.fillStyle = g;
+      c.fillRect(x0 - r, -r, x1 - x0 + 2 * r, 2 * r);
+      g = c.createRadialGradient(x1, 0, 0, x1, 0, r * 1.15);
+      g.addColorStop(0, rgba(col, 0.9 * e, 0.3));
+      g.addColorStop(1, rgba(col, 0));
+      c.fillStyle = g;
+      c.fillRect(x1 - r * 1.2, -r, r * 2.4, 2 * r);
+      c.fillStyle = 'rgba(255, 255, 255, ' + (0.95 * e).toFixed(3) + ')';
+      c.beginPath(); c.arc(chip, 0, Math.max(0.6, r * 0.28), 0, TAU); c.fill();
+      c.restore();
+      // the glass catches the light at its edges, most on the lit side, with a long window
+      // reflection down that side and a sharp point of light on the dome: glossy, not matte
+      c.globalCompositeOperation = 'source-over';
+      const rim = c.createLinearGradient(0, lit * r, 0, -lit * r);
+      rim.addColorStop(0, 'rgba(255, 255, 255, ' + (0.7 * f).toFixed(3) + ')');
+      rim.addColorStop(0.5, rgba(col, 0.2 * f, 0.3));
+      rim.addColorStop(1, rgba(col, 0.45 * f, 0.1));
+      c.strokeStyle = rim;
+      c.lineWidth = Math.max(0.5, r * 0.16);
+      capsule(c, x0, x1, r);
+      c.stroke();
+      c.strokeStyle = 'rgba(255, 255, 255, ' + (0.7 * f).toFixed(3) + ')';
+      c.lineWidth = Math.max(0.5, r * 0.18);
+      c.lineCap = 'round';
+      if (x1 - x0 > r * 0.6) {
         c.beginPath();
-        c.moveTo(len * 0.4, lit * rs * 0.42);
-        c.lineTo(len * 0.86, lit * rs * 0.42);
+        c.moveTo(x0 + (x1 - x0) * 0.12, lit * r * 0.52);
+        c.lineTo(x1 - r * 0.2, lit * r * 0.52);
         c.stroke();
       }
+      c.fillStyle = 'rgba(255, 255, 255, ' + (0.95 * f).toFixed(3) + ')';
+      c.beginPath(); c.arc(x1 + r * 0.4, lit * r * 0.38, Math.max(0.5, r * 0.18), 0, TAU); c.fill();
       c.restore();
     }
     c.globalAlpha = 1;
