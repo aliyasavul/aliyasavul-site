@@ -1,8 +1,8 @@
 {
   "version": 1,
   "meta": {
-    "rev": "mxpfbf7i-d28cab",
-    "updatedAt": "2026-12-16T01:00:08.766Z"
+    "rev": "mxpgvnhl-st7qzt",
+    "updatedAt": "2026-12-16T01:43:52.233Z"
   },
   "site": {
     "name": "Ali Yasavul",
@@ -71,6 +71,17 @@
       "note": 17,
       "more": true,
       "clamp": 6
+    },
+    "snow": {
+      "on": true,
+      "amount": 95,
+      "size": 60,
+      "speed": 140,
+      "pile": true,
+      "depth": 27,
+      "shovel": true,
+      "every": 15,
+      "look": "color"
     }
   },
   "themes": {
