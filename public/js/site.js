@@ -315,12 +315,17 @@ function tick(now) {
   const lvl = audio.level();
   const g = fx().glow / 50;
   glow.style.opacity = (0.02 + 0.06 * g + lvl * 0.55 * g).toFixed(3);
-  // when only the slow turn is happening, draw every other frame to spare the battery
+  // the stone is drawn on every frame of the screen, so its slow turn is smooth; only on fast screens
+  // (about 105 Hz and up) is every other frame left out while nothing else moves: that is still
+  // 60 frames a second or more, and it spares the battery
   const busy = drag || audio.on || recPlaying() || Math.abs(m.orbitVel) + Math.abs(m.pitchVel) + Math.abs(m.leanVel) + Math.abs(m.rollVel) + Math.abs(m.distVel) > 0.003 || Math.abs(m.dragVel) > 0.02 ||
     Math.abs(vt.x - m.view.x) + Math.abs(vt.y - m.view.y) + Math.abs(vt.h - m.view.h) > 0.0005 || Math.abs(pointer.x - pointerS.x) + Math.abs(pointer.y - pointerS.y) > 0.002;
-  skip = busy ? false : !skip;
-  if (stone3d && !skip) stone3d.render({ yaw, pitch, roll: m.roll, tilt: lean, lift: lvl * 0.5 * g, dist: m.dist, view });
-  if (lights) lights.view({ yaw, pitch, roll: m.roll, tilt: lean, dist: m.dist, view });
+  skip = busy || !(dt > 0 && dt < 0.0095) ? false : !skip;
+  if (stone3d && !skip) {
+    stone3d.render({ yaw, pitch, roll: m.roll, tilt: lean, lift: lvl * 0.5 * g, dist: m.dist, view });
+    // the lights take the very pose the stone was drawn in, so they never run ahead of it
+    if (lights) lights.view({ yaw, pitch, roll: m.roll, tilt: lean, dist: m.dist, view });
+  }
   // keep the stone alive while the page is open; before the start screen is passed, only until the first frame is up
   if (started || !stone3d || !stone3d.drawn) wake();
 }
