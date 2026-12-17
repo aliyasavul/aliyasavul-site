@@ -1,8 +1,8 @@
 {
   "version": 1,
   "meta": {
-    "rev": "mxpiecpk-k04j13",
-    "updatedAt": "2026-12-16T02:26:24.344Z"
+    "rev": "mxs56i8e-u77us9",
+    "updatedAt": "2026-12-17T22:39:41.774Z"
   },
   "site": {
     "name": "Ali Yasavul",
@@ -42,8 +42,8 @@
     "effects": {
       "glitch": 24,
       "glow": 50,
-      "spin": 50,
-      "parallax": 50
+      "spin": 94,
+      "parallax": 91
     },
     "stone": {
       "preset": "natural",
